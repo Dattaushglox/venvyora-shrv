@@ -59,3 +59,12 @@ export function draftToScreen(build) {
 export const AUDIT_TONE = { ok: 'up', watch: 'warn', flag: 'down', 'not assessed': 'soft' }
 export const LEVEL_TONE = { High: 'up', Medium: 'warn', Low: 'down', 'Not assessed': 'soft' }
 export const STANCE_TONE = { Invest: 'up', 'Test first': 'warn', Pass: 'down' }
+
+/** The /experiments response keyed by assumption, in the fields the Validate screen shows. */
+export function ideasByKey(data) {
+  return Object.fromEntries((data?.experiments ?? []).map((e) => [e.assumption, { test: e.test, costInr: e.costInr, durationDays: e.durationDays, passIf: e.passIf, fromAI: true }]))
+}
+
+/** The note stored on the price assumption when the founder applies the AI buyer panel's range. */
+export const aiPanelNote = (p) => `AI buyer panel (synthetic): acceptable ₹${p.low.toLocaleString('en-IN')}–₹${p.high.toLocaleString('en-IN')}, optimal ₹${p.optimal.toLocaleString('en-IN')}.`
+export const AI_PANEL_NOTE_PREFIX = 'AI buyer panel'

@@ -27,3 +27,9 @@ export const predict = (context, template) => api('/model/predict', { method: 'P
 
 /** F1: draft the assumption sheet for a new idea. */
 export const buildModel = ({ idea, city, template }) => api('/model/build', { method: 'POST', body: { idea, city, template } })
+
+/** F8: the AI buyer panel. Returns { status: 'ok' | 'skipped', ... }; skipped always says why. */
+export const buyerPanel = (context, template, profiles) => api('/model/panel', { method: 'POST', body: { context, template, profiles } }).then((r) => r.data)
+
+/** F9: three cheap tests for the riskiest assumptions. `targets` are assumption keys the screen already ranked. */
+export const experimentIdeas = (context, targets) => api('/model/experiments', { method: 'POST', body: { context, targets } }).then((r) => r.data)

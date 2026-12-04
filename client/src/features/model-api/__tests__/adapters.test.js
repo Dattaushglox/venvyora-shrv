@@ -89,3 +89,18 @@ test('every status the decision report can show has a badge tone, and words carr
   for (const s of ['High', 'Medium', 'Low', 'Not assessed']) assert.ok(LEVEL_TONE[s])
   for (const s of ['Invest', 'Test first', 'Pass']) assert.ok(STANCE_TONE[s])
 })
+
+import { AI_PANEL_NOTE_PREFIX, aiPanelNote, ideasByKey } from '../adapters.js'
+
+test('experiment ideas are keyed by assumption, in the fields the Validate screen shows', () => {
+  const m = ideasByKey({ targets: ['cac'], experiments: [{ assumption: 'cac', test: 'Run a landing page ad.', durationDays: 5, costInr: 5000, passIf: 'CAC under 400.', source: 'ai_guess' }] })
+  assert.deepEqual(m, { cac: { test: 'Run a landing page ad.', costInr: 5000, durationDays: 5, passIf: 'CAC under 400.', fromAI: true } })
+  assert.deepEqual(ideasByKey(undefined), {})
+  assert.deepEqual(ideasByKey({ experiments: [] }), {})
+})
+test('the note stored on the price assumption starts with the prefix the screen checks, and uses Indian grouping', () => {
+  const n = aiPanelNote({ low: 1900, optimal: 2500, high: 33000 })
+  assert.ok(n.startsWith(AI_PANEL_NOTE_PREFIX))
+  assert.match(n, /₹1,900–₹33,000/)
+  assert.match(n, /optimal ₹2,500/)
+})
