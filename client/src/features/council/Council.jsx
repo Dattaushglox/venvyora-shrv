@@ -4,9 +4,10 @@ import { Crosshair, Microscope, Swords, Tag, Gavel, Sparkles, Loader2, ArrowRigh
 import { Card, Badge, Button, cx } from '@/components/ui/index.jsx'
 import { useVenture, pct } from '@/lib/venture.jsx'
 import { monteCarlo } from '@/lib/sim/engine.js'
-import { aiContext } from '@/lib/sim/context.js'
 import { verdictOf, compareStrategies, failureAnalysis, councilFromFigures, capVerdict } from '@/lib/sim/next.js'
-import { api } from '@/lib/api.js'
+import DecisionReport from './DecisionReport.jsx'
+import { modelContext, modelTemplate, decide, predict } from '../model-api/api.js'
+import { councilToScreen, answered } from '../model-api/adapters.js'
 
 const ANALYSTS = [
   { id: 'executioner', name: 'The Executioner', role: 'Finds the assumption that kills you, and the test that would prove it', icon: Crosshair },
@@ -15,22 +16,27 @@ const ANALYSTS = [
   { id: 'pricing', name: 'Pricing Adversary', role: 'Attacks your price and proposes three to test', icon: Tag },
 ]
 
-/** Accept the AI's council only if it has the right shape; otherwise keep the figures-based one. */
-function valid(c) {
-  return c && c.analysts && ANALYSTS.every((a) => c.analysts[a.id]?.headline) && c.judge?.verdict && c.judge?.memo
-}
-
 export default function Council() {
   const { venture, results, update } = useVenture()
   const nav = useNavigate()
   const [live, setLive] = useState(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const [report, setReport] = useState(null) // { data, withAgents } from the final decision engine
 
   const extras = useMemo(() => (venture ? { strategies: compareStrategies(venture), failures: failureAnalysis(venture) } : null),
     [venture?.assumptions, venture?.levers, venture?.shocks]) // eslint-disable-line react-hooks/exhaustive-deps
   const cached = useMemo(() => (venture && results && extras ? councilFromFigures(venture, results, extras) : null), [venture, results, extras])
   useEffect(() => { setLive(null); setNote('') }, [venture?.id])
+  // the final decision from the simulation and the code checks alone; refreshed (debounced) as the founder changes the model
+  useEffect(() => {
+    if (!venture || !results || !extras) return undefined
+    let alive = true
+    const t = setTimeout(() => {
+      decide(modelContext(venture, results, extras)).then((r) => alive && setReport({ data: r, withAgents: false })).catch(() => alive && setReport(null))
+    }, 400)
+    return () => { alive = false; clearTimeout(t) }
+  }, [venture?.id, venture?.assumptions, venture?.levers, venture?.shocks]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const council = live || cached
   const pricePoints = useMemo(() => council?.analysts.pricing.prices?.map((p) => ({ ...p, survival: monteCarlo(venture, { runs: 2000, seed: 7, levers: { ...venture.levers, priceMult: p.mult } }).survival })) || [],
@@ -46,13 +52,15 @@ export default function Council() {
   async function convene() {
     setBusy(true); setNote('')
     try {
-      const res = await api('/ai/structured', { method: 'POST', body: { prompt: 'council', input: { ...aiContext(venture, results), engine_verdict: engine.id, strategies: extras.strategies.rows.map((r) => ({ name: r.label, survival: Math.round(r.survival * 100) / 100 })), failure_causes: extras.failures.causes } } })
-      if (!valid(res.data)) throw new Error('shape')
-      const data = res.data
-      // the AI may not invent price numbers: keep the engine-tested price points
-      data.analysts.pricing.prices = cached.analysts.pricing.prices
-      data.analysts.executioner.assumption = venture.assumptions.some((a) => a.key === data.analysts.executioner.assumption) ? data.analysts.executioner.assumption : ex.assumption
-      setLive(data); setNote(`Argued by ${res.provider} · ${res.model}. Every figure comes from the simulation.`)
+      const res = await predict(modelContext(venture, results, extras), modelTemplate(venture))
+      const n = answered(res)
+      if (n.analysts === 0 && !n.judge) throw new Error('none answered')
+      const data = councilToScreen(res, cached, venture.assumptions.find((a) => a.key === 'price').likely)
+      // the AI may not invent assumption keys, and its prices are only proposals: the engine tests each one below
+      if (!venture.assumptions.some((a) => a.key === data.analysts.executioner.assumption)) data.analysts.executioner.assumption = ex.assumption
+      setLive(data)
+      setReport({ data: res.report, withAgents: true })
+      setNote(`${n.analysts} of 4 analysts${n.judge ? ' and the committee' : ''} answered. Every figure comes from the simulation.${res.notes?.length ? ` ${res.notes.join(' ')}` : ''}`)
     } catch {
       setNote('AI not available — showing the council written from the simulation figures.')
     }
@@ -149,6 +157,8 @@ export default function Council() {
           </div>
         </div>
       </Card>
+
+      <DecisionReport report={report?.data} withAgents={report?.withAgents} />
     </div>
   )
 }
