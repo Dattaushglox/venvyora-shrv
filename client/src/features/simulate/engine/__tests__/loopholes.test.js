@@ -112,3 +112,33 @@ test('payback means the business returned everything put in, not that an investo
   assert.ok(rc[0].cash < 100000 && rc[1].cash >= 100000, 'the cheque alone lifts cash back above the founder stake (the old rule called this payback)')
   assert.equal(r.breakEven.paybackMonth, null) // a loss-making business never pays back
 })
+
+test('price moves the customers you win even when the marketing budget is the limit (a higher price used to lose nobody)', () => {
+  for (const m of [kitchen(), d2c()]) {
+    const at = (priceMultiplier) => runOne(m, {}, { policy: { priceMultiplier } })
+    const base = at(1), dear = at(1.4), cheap = at(0.8)
+    assert.equal(base.bottleneck.limit, 'marketing', 'the fixtures are marketing-bound, the case the bug hid in')
+    // constant elasticity 1.5: x1.4 keeps 1.4^-1.5 of buyers, x0.8 wins 0.8^-1.5 as many
+    assert.ok(Math.abs(dear.newCustomers[5] / base.newCustomers[5] - demandAt(null, 1.5, 1.4)) < 1e-9, 'a higher price wins fewer new customers')
+    assert.ok(Math.abs(cheap.newCustomers[5] / base.newCustomers[5] - demandAt(null, 1.5, 0.8)) < 1e-9, 'a lower price wins more new customers')
+    assert.ok(dear.active[11] < base.active[11] && base.active[11] < cheap.active[11])
+  }
+})
+
+test('doubling the price no longer guarantees survival', () => {
+  const s = (pm) => monteCarlo(kitchen(), { runs: 500, seed: 7, policy: { priceMultiplier: pm } }).survival
+  assert.ok(s(2) < 0.99, `survival at twice the price was ${s(2)}`)
+})
+
+test('demand shocks and scenarios reach the customers you win even when the marketing budget is the limit (a slump or a boom used to change nothing)', () => {
+  for (const m of [kitchen(), d2c()]) {
+    const base = runOne(m, {})
+    assert.equal(base.bottleneck.limit, 'marketing')
+    const ratio = (r, i) => r.newCustomers[i] / base.newCustomers[i]
+    // the first month of each window: everything before it is identical, so the ratio is the shock's own factor
+    assert.ok(Math.abs(ratio(runOne(m, {}, { shocks: ['slump'] }), 7) - 0.7) < 1e-9, 'slump: month 8 new customers x 0.7')
+    assert.ok(Math.abs(ratio(runOne(m, {}, { shocks: ['festive'] }), 9) - 1.25) < 1e-9, 'festive: month 10 new customers x 1.25')
+    // Boom: demand x 1.2 and CAC x 0.85, so a marketing-bound business wins 1.2 / 0.85 as many in month 1 (it used to be 1 / 0.85)
+    assert.ok(Math.abs(ratio(runOne(m, {}, { scenario: 'boom' }), 0) - 1.2 / 0.85) < 1e-9, 'boom: demand counts, not only the cheaper CAC')
+  }
+})

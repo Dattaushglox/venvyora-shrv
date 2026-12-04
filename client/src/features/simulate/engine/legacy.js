@@ -10,7 +10,8 @@
  *     `cac` and `referral`; conversion is pinned to 1 because CAC comes from `cac`
  *   - Bass adoption with bass.replenish, so churned customers rejoin the pool as they do in the original engine
  *   - 70% of capital at launch and 30% as a month-0 funding event, so the "funding late" shock can delay it
- *   - shocks: competitor -> priceWar, supply -> supplyCost, funding -> fundingDelay, slump -> slump, festive -> festive
+ *   - shocks: competitor -> priceWar, supply -> supplyCost, funding -> fundingDelay, slump -> slump, festive -> festive, and the
+ *     v2-only demand shocks viral, rivalEntry, squeeze, channelLoss (SHOCK_LIST below is what the screens show)
  * Differences that remain (stated, not hidden): survival has no price-driven churn, a competitor shock cuts price instead of
  * raising CAC, the supply shock is +30% not +15%, break-even is three months in a row, and the adopter pool is 30% of the market.
  */
@@ -20,7 +21,26 @@ import { evidenceScore, pickValues } from '../../../lib/sim/engineV1.js'
 
 const HORIZON = 36
 const SOURCE = { test: 'evidence', user: 'your_input', benchmark: 'benchmark', ai: 'ai_guess', sample: 'ai_guess' }
-const SHOCK = { competitor: 'priceWar', supply: 'supplyCost', funding: 'fundingDelay', slump: 'slump', festive: 'festive' }
+const SHOCK = {
+  competitor: 'priceWar', supply: 'supplyCost', funding: 'fundingDelay', slump: 'slump', festive: 'festive',
+  viral: 'viral', rivalEntry: 'rivalEntry', squeeze: 'squeeze', channelLoss: 'channelLoss',
+}
+/**
+ * The stress-lab list the screens show when the flag is on (lib/sim/engine.js exports it as SHOCKS). Same shape and ids as the
+ * original engine's SHOCKS, but the labels say what THIS engine does: the original's "prices cut 20%", "supply +15%" and
+ * "funding 4 months late" are not what v2 runs.
+ */
+export const SHOCK_LIST = [
+  { id: 'competitor', label: 'A competitor cuts prices 15%', detail: 'From month 6: you match their price and 3 more customers in 100 leave each month.', tone: 'down' },
+  { id: 'supply', label: 'Supply costs rise 30%', detail: 'From month 4, every unit costs 30% more to make or deliver.', tone: 'down' },
+  { id: 'funding', label: 'Funding arrives 6 months late', detail: '30% of the capital lands in month 6 instead of at launch.', tone: 'down' },
+  { id: 'channelLoss', label: 'Main sales channel lost for three months', detail: 'Months 5–7: delisted or down-ranked on the main platform. New customers fall 75%, orders halve.', tone: 'down' },
+  { id: 'slump', label: 'Demand drops 30% for six months', detail: 'Months 8–13: a slow season, a bad review cycle or a new rule.', tone: 'down' },
+  { id: 'rivalEntry', label: 'A new rival takes a fifth of new demand', detail: 'From month 9 to the end: 20% fewer new customers. No price cut, unlike a price war.', tone: 'down' },
+  { id: 'squeeze', label: 'Spending squeeze for a year', detail: 'Months 12–23: 20% fewer new customers, and each customer orders 15% less.', tone: 'down' },
+  { id: 'viral', label: 'A viral moment doubles new customers', detail: 'Months 6–7: a post, a press mention or an influencer. Existing customers order as before.', tone: 'up' },
+  { id: 'festive', label: 'Festive season lifts demand 25%', detail: 'Months 10–11: Diwali, wedding season or year-end budgets.', tone: 'up' },
+]
 /** venture key -> [engine key, unit] */
 const KEYS = {
   price: ['aov', 'INR'], unitCost: ['hostingCost', 'INR'], platformFee: ['commission', 'rate'], ordersPerCustomer: ['ordersPerCustomer', 'x'],

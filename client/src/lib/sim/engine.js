@@ -14,6 +14,10 @@ import { engineV2On } from '../../features/simulate/engine/flag.js'
 
 export * from './engineV1.js'
 
+// The stress-lab list. Read once when the page loads (switching the flag needs a reload anyway): flag off, the original list
+// unchanged; flag on, the v2 list, whose labels match what v2 runs and which adds four demand shocks.
+export const SHOCKS = engineV2On() ? v2.SHOCK_LIST : v1.SHOCKS
+
 const pick = (name) => (...args) => (engineV2On() ? v2[name](...args) : v1[name](...args))
 
 export const runPath = pick('runPath')

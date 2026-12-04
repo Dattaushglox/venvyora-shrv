@@ -52,7 +52,7 @@ test('on the same seeds, survival in Downturn < Base < Boom', () => {
 test('every shock lowers survival or leaves it equal', () => {
   const m = kitchen()
   const base = monteCarlo({ ...m, capital: { ...m.capital, funding: [{ amount: 500000, month: 5 }] } }, { runs: 1500 }).survival
-  for (const id of Object.keys(SHOCKS).filter((x) => x !== 'festive')) { // a festive season is the one shock that helps
+  for (const id of Object.keys(SHOCKS).filter((x) => SHOCKS[x].tone === 'down')) { // festive and viral help
     const s = monteCarlo({ ...m, capital: { ...m.capital, funding: [{ amount: 500000, month: 5 }] } }, { runs: 1500, shocks: [id] }).survival
     assert.ok(s <= base + 1e-12, `${id}: ${s} vs ${base}`)
   }
@@ -71,4 +71,32 @@ test('a slump lowers survival or leaves it equal', () => {
   const m = kitchen()
   const base = monteCarlo(m, { runs: 1000 }).survival
   assert.ok(monteCarlo(m, { runs: 1000, shocks: ['slump'] }).survival <= base + 1e-12)
+})
+
+test('four more demand shocks, each a window with its own demand and order factors', () => {
+  const d = (t, s) => mods(t, s).demandMult, u = (t, s) => mods(t, s).unitsMult
+  assert.deepEqual([5, 6, 7, 8].map((t) => d(t, ['viral'])), [1, 2, 2, 1])
+  assert.deepEqual([8, 9, 36].map((t) => d(t, ['rivalEntry'])), [1, 0.8, 0.8]) // permanent from month 9
+  assert.deepEqual([11, 12, 23, 24].map((t) => d(t, ['squeeze'])), [1, 0.8, 0.8, 1])
+  assert.deepEqual([11, 12, 23, 24].map((t) => u(t, ['squeeze'])), [1, 0.85, 0.85, 1])
+  assert.deepEqual([4, 5, 7, 8].map((t) => d(t, ['channelLoss'])), [1, 0.25, 0.25, 1])
+  assert.deepEqual([4, 5, 7, 8].map((t) => u(t, ['channelLoss'])), [1, 0.5, 0.5, 1])
+  assert.equal(mods(6, ['viral']).unitsMult, 1, 'a viral moment brings new buyers, it does not make old ones order more')
+  assert.equal(d(12, ['rivalEntry', 'squeeze']), 0.8 * 0.8, 'shocks stack')
+  for (const s of Object.values(SHOCKS)) assert.ok(['up', 'down'].includes(s.tone), `${s.id} has a tone`)
+})
+test('every downside shock lowers survival or leaves it equal; every upside one raises it or leaves it equal', () => {
+  for (const m of [kitchen(), d2c()]) {
+    const base = monteCarlo(m, { runs: 1000 }).survival
+    for (const s of Object.values(SHOCKS)) {
+      const x = monteCarlo(m, { runs: 1000, shocks: [s.id] }).survival
+      if (s.tone === 'down') assert.ok(x <= base + 1e-12, `${s.id}: ${x} vs ${base}`)
+      else assert.ok(x >= base - 1e-12, `${s.id}: ${x} vs ${base}`)
+    }
+  }
+})
+test('the new demand shocks actually move survival on a marketing-bound business', () => {
+  const m = kitchen(), base = monteCarlo(m, { runs: 1000 }).survival
+  for (const id of ['rivalEntry', 'squeeze', 'channelLoss']) assert.ok(monteCarlo(m, { runs: 1000, shocks: [id] }).survival < base, `${id} lowers survival`)
+  assert.ok(monteCarlo(m, { runs: 1000, shocks: ['viral'] }).survival > base, 'viral raises survival')
 })

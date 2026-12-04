@@ -125,3 +125,24 @@ test('5,000 runs through the compatibility layer stay quick enough for a slider'
   assert.ok(ms < 1500)
   off()
 })
+
+test('flag ON: the screens get a shock list that says what the v2 engine does, and every entry reaches the engine', async () => {
+  const { SHOCK_LIST } = await import('../legacy.js')
+  const { SHOCKS } = await import('../shocks.js')
+  const v = ventures()[0]
+  assert.ok(SHOCK_LIST.length >= 9, 'the five original shocks plus the new demand shocks')
+  for (const s of SHOCK_LIST) {
+    assert.ok(s.id && s.label && s.detail && ['up', 'down'].includes(s.tone), `${s.id} is complete for the screens`)
+    const engineIds = ventureToModel({ ...v, shocks: [s.id] }).shocks
+    assert.equal(engineIds.length, 1, `${s.id} maps to an engine shock`)
+    assert.ok(SHOCKS[engineIds[0]], `${s.id} -> ${engineIds[0]} exists`)
+  }
+  // labels describe v2's magnitudes, not the original engine's
+  const byId = Object.fromEntries(SHOCK_LIST.map((s) => [s.id, s]))
+  assert.match(byId.competitor.label, /15%/)
+  assert.match(byId.supply.label, /30%/)
+  assert.match(byId.funding.label, /6 months/)
+})
+test('flag OFF: the facade still exports the original shock list', () => {
+  assert.deepEqual(facade.SHOCKS, v1.SHOCKS)
+})

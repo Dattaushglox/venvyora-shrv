@@ -3,7 +3,7 @@
  *   F(t)      Bass adoption curve:  (1 - e^-(p+q)t) / (1 + (q/p) e^-(p+q)t),  default p = 0.03, q = 0.38
  *   adopters  reachableMarket x trialShare x (F(t) - F(t-1))
  *   CAC       costPerVisitor / conversion
- *   new       min(adopters, marketingSpend / CAC + organic), then capped by capacity
+ *   new       min(adopters, marketingSpend / CAC + organic) x price demand factor x shock and scenario demand, then capped by capacity
  *   active    active x (1 - churn) + new
  *   revenue   active x ordersPerCustomer x aov x priceMultiplier x (1 - commission)
  *   costs     variable + fixed + marketing
@@ -84,13 +84,17 @@ export function runOne(model, draws, ctx = {}) {
     const dF = ts >= 1 ? bassF(ts, p, q) - bassF(ts - 1, p, q) : 0
     const retainedPre = active * (1 - clamp(v.churn + mods.churnAdd, 0, 1))
     // the plan's formula counts each adopter once, so churned customers never return. With bass.replenish they rejoin the pool (an opt-in improvement).
-    const adopters = (model.bass?.replenish ? Math.max(0, v.reachableMarket * trial - retainedPre) * (dF / Math.max(1 - bassF(ts - 1, p, q), 1e-9)) : v.reachableMarket * trial * dF) * mods.demandMult * demandPrice
+    const adopters = (model.bass?.replenish ? Math.max(0, v.reachableMarket * trial - retainedPre) * (dF / Math.max(1 - bassF(ts - 1, p, q), 1e-9)) : v.reachableMarket * trial * dF)
     // CAC is costPerVisitor / conversion (the plan), unless the sheet carries a `cac` assumption directly
     const baseCac = Number.isFinite(v.cac) ? v.cac * mods.cpvMult : (model.marketing.costPerVisitor * mods.cpvMult) / clamp(v.conversion, 1e-6, 1)
     const cac = baseCac * mods.cacMult * spendDrag
     // optional `referral`: new customers a month per active customer, on top of what marketing and organic bring
     const bought = marketing / cac + eco.organic + (Number.isFinite(v.referral) ? v.referral * active : 0)
-    const wanted = Math.min(adopters, bought)
+    // price, demand shocks and the scenario act on whichever limit binds: at a higher price, or in a slump, fewer of the people
+    // who hear about it buy, and fewer of the visitors marketing pays for convert. Applied to the adopter pool alone they cost
+    // nothing whenever the marketing budget was the limit (both fixtures): doubling the price meant 100% survival, and a slump,
+    // a festive season or a boom's extra demand changed nothing.
+    const wanted = Math.min(adopters, bought) * demandPrice * mods.demandMult
     const churn = clamp(v.churn + mods.churnAdd, 0, 1)
     const retained = active * (1 - churn)
     const room = Math.max(0, capCustomers - retained)

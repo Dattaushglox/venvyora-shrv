@@ -53,6 +53,26 @@ How a venture becomes a v2 model (`ventureToModel`): the venture's own assumptio
 - adoption follows a Bass curve (with `bass.replenish`, so churned customers rejoin the pool) and at most 30% of the reachable market ever tries it
 - the buyer panel, council prices and experiments are not part of the old venture, so they do not feed the engine in this mode
 
+## Shocks (11)
+
+`shocks.js`. Demand shocks are data: `demand` multiplies new customers won, `units` the orders each active customer places; `to` makes a window, without it the shock lasts to the end. `tone` is `down` or `up`. Factors are our calibration choices.
+
+| id | Months | Effect |
+|---|---|---|
+| priceWar | 6+ | price -15% (or the cheapest rival, never below half), churn +3 points |
+| supplyCost | 4+ | variable cost x 1.3 |
+| fundingDelay | all | every funding date + 6 |
+| adCosts | 3+ | cost per visitor x 2 |
+| commissionRise | 6+ | commission +5 points |
+| slump | 8-13 | new customers and orders x 0.7 |
+| festive (up) | 10-11 | new customers and orders x 1.25 |
+| viral (up) | 6-7 | new customers x 2 |
+| rivalEntry | 9+ | new customers x 0.8, no price cut |
+| squeeze | 12-23 | new customers x 0.8, orders x 0.85 |
+| channelLoss | 5-7 | new customers x 0.25, orders x 0.5 |
+
+With the flag on, the screens' stress lab lists `legacy.js` `SHOCK_LIST` (exported by `lib/sim/engine.js` as `SHOCKS`): the original five with labels that match v2's magnitudes, plus viral, rivalEntry, squeeze and channelLoss. Flag off, the original list is unchanged. adCosts and commissionRise are not on the screens (the original venture has no cost-per-visitor or aggregator split).
+
 ## Modules
 
 | File | What it does |
@@ -108,5 +128,7 @@ Each has a test in `__tests__/loopholes.test.js` that fails on the old behaviour
 | 11 | Payback from a cheque | Cash back above the founder's stake counted as payback even when an investor's money put it there | Payback needs cash back at founder cash plus all funding received |
 | 12 | Unit economics CAC | Ignored a direct `cac` assumption and the payment fee | Uses the same CAC and fees as the simulation |
 | 13 | Run count | 0 runs returned undefined percentiles; a huge count froze the worker | A whole number from 1 to 50,000, else a clear error |
+| 14 | Price only shrank the interested pool | When the marketing budget was the limit (both fixtures), a higher price lost no customers: doubling the price gave 100% survival and Strategies recommended Premium | The price factor scales the customers actually won, whichever limit binds (kitchen: x2 price now 76.6%, not 100%) |
+| 15 | Demand shocks and scenarios did the same | A slump, a festive season or the scenarios' demand change only touched the interested pool, so on a marketing-bound business they changed nothing (festive showed +0 pts) | They scale the customers actually won. Downturn is now much harsher on the fixtures (kitchen 5.9%, D2C 9.3%): its -25% demand stacks with +40% CAC |
 
 Effect on the two fixtures (3,000 runs, seed 7): survival unchanged (kitchen 72.4%, D2C 84.9%), class unchanged (Unproven: no experiments yet); failure causes now show some "demand" failures (kitchen 3%, D2C 1%) instead of 100% "cash". The fixtures have no later funding rounds, so loophole 1 does not touch them; it changes models with planned rounds and the legacy layer's 30% month-0 tranche under the "funding late" shock.
