@@ -40,7 +40,7 @@ export function aiContext(model, a, { strategies, failureCauses } = {}) {
       capacity_bottleneck_share: r2(s.bottlenecks.capacity),
       capacity_bottleneck_first_month: s.bottlenecks.medianMonth.capacity,
       cash_month_36_inr: { p10: Math.round(s.bands.cash.at(-1).p10), median: Math.round(s.bands.cash.at(-1).p50), p90: Math.round(s.bands.cash.at(-1).p90) },
-      scenarios: ['downturn', 'base', 'boom'].filter(bySc).map((id) => ({ name: id === 'base' ? 'Realistic' : id, cash_out_month: bySc(id).runway.p50 > s.horizonMonths ? null : bySc(id).runway.p50, break_even_month: bySc(id).breakEven.p50, lowest_cash_inr: Math.round(-bySc(id).cashNeeded.p50) })),
+      scenarios: ['downturn', 'base', 'boom'].filter(bySc).map((id) => ({ name: id === 'base' ? 'Realistic' : id, cash_out_month: bySc(id).runwayP50 > s.horizonMonths ? null : bySc(id).runwayP50, break_even_month: bySc(id).breakEvenP50, lowest_cash_inr: Math.round(-bySc(id).cashNeededP50) })),
       what_drives_outcome: (a.tornado ?? []).slice(0, 5).map((t) => ({ assumption: t.label, share: total ? r2(t.swing / total) : 0 })),
       evidence_score_pct: Math.round(a.evidenceScore ?? 0),
     },

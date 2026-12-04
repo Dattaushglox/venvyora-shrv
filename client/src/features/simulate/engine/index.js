@@ -39,7 +39,7 @@ export function analyse(input, opts = {}) {
     ? Object.fromEntries(Object.keys(SCENARIOS).map((id) => {
         const same = (scenario ?? model.scenario ?? 'base') === id && !policy
         const r = same ? mc : monteCarlo(model, { runs, seed, shocks, scenario: id, policy })
-        return [id, { label: SCENARIOS[id].label, detail: SCENARIOS[id].detail, survival: r.survival, runwayP50: r.runway.p50, breakEvenP50: r.breakEven.p50, cash24: r.cash24 }]
+        return [id, { label: SCENARIOS[id].label, detail: SCENARIOS[id].detail, survival: r.survival, runwayP50: r.runway.p50, breakEvenP50: r.breakEven.p50, cashNeededP50: r.cashNeeded.p50, cash24: r.cash24 }]
       }))
     : null
 
