@@ -12,7 +12,7 @@ const dir = mkdtempSync(join(tmpdir(), 'vertex-test-'))
 const userCred = join(dir, 'adc.json')
 writeFileSync(userCred, JSON.stringify({ type: 'authorized_user', client_id: 'cid', client_secret: 'csecret', refresh_token: 'rtoken' }))
 
-const ENV = ['VERTEX_PROJECT', 'VERTEX_LOCATION', 'VERTEX_CLAUDE_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS', 'K_SERVICE', 'LLM_ROUTE_CHAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']
+const ENV = ['VERTEX_API_KEY', 'VERTEX_PROJECT', 'VERTEX_LOCATION', 'VERTEX_CLAUDE_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS', 'K_SERVICE', 'LLM_ROUTE_CHAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']
 
 /** Stubs fetch for one test; `handlers` answers by URL. Records every call. */
 function setup(t, env, handlers) {
@@ -147,6 +147,26 @@ test('with no credentials file and no env var, the error says to run the gcloud 
 test('Vertex stays off without VERTEX_PROJECT, so routes skip it', async (t) => {
   setup(t, { LLM_ROUTE_CHAT: 'vertex:google/gemini-3.6-flash' }, [])
   await assert.rejects(complete({ task: 'chat', messages: [{ role: 'user', content: 'hi' }] }), /No LLM provider configured/)
+})
+
+test('VERTEX_API_KEY: Gemini sends the key as x-goog-api-key and never asks Google for a token', async (t) => {
+  const calls = setup(t, { VERTEX_PROJECT: '584426958079', VERTEX_LOCATION: 'asia-south1', VERTEX_API_KEY: 'vk-test', LLM_ROUTE_CHAT: 'vertex:google/gemini-3.5-flash' }, [GEMINI_OK])
+  const out = await complete({ task: 'chat', messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(out.text, 'hello from vertex')
+  assert.equal(calls.length, 1) // no oauth2 call
+  assert.equal(calls[0].url, 'https://asia-south1-aiplatform.googleapis.com/v1/projects/584426958079/locations/asia-south1/endpoints/openapi/chat/completions')
+  assert.equal(calls[0].init.headers['x-goog-api-key'], 'vk-test')
+  assert.equal(calls[0].init.headers.Authorization, undefined)
+  assert.ok(!calls[0].url.includes('vk-test')) // the key is a header, never in the URL (it would end up in logs)
+})
+
+test('VERTEX_API_KEY is not used for Claude, which needs an access token', async (t) => {
+  const calls = setup(t, { VERTEX_PROJECT: 'p', VERTEX_API_KEY: 'vk-test', GOOGLE_APPLICATION_CREDENTIALS: userCred, LLM_ROUTE_CHAT: 'vertex-claude:claude-sonnet-5-5' },
+    [TOKEN, [':rawPredict', () => json({ content: [{ type: 'text', text: 'ok' }] })]])
+  await complete({ task: 'chat', messages: [{ role: 'user', content: 'hi' }] })
+  const call = calls.find((c) => c.url.includes('aiplatform'))
+  assert.equal(call.init.headers.Authorization, 'Bearer tok-1')
+  assert.equal(call.init.headers['x-goog-api-key'], undefined)
 })
 
 test('existing providers are unchanged: Groq still uses its key, not a Google token', async (t) => {

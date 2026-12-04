@@ -19,6 +19,8 @@
  *    vertex-claude:claude-sonnet-5-5           Claude, through Vertex's rawPredict endpoint
  *    Add "|<location>" to pick a region per model, e.g. vertex:google/gemini-3.6-flash|global.
  *    Defaults: VERTEX_LOCATION (Gemini), VERTEX_CLAUDE_LOCATION (Claude, default "global"). Enabled when VERTEX_PROJECT is set.
+ *    Auth: VERTEX_API_KEY (a Vertex API key) is used for Gemini when set; otherwise a Google access token (gcloud login,
+ *    service-account file, or the Cloud Run service account). Claude on Vertex accepts only the access token.
  *
  *  Images: put a content array in a message —
  *    { role: 'user', content: [{ type: 'text', text: '…' }, { type: 'image', mime: 'image/png', data: '<base64>' }] }
@@ -38,6 +40,9 @@ const PROVIDERS = {
   vertex:          { kind: 'openai', vertex: 'openapi', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_LOCATION || 'global' },
   'vertex-claude': { kind: 'anthropic', vertex: 'anthropic', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_CLAUDE_LOCATION || 'global' },
 }
+
+/** Gemini on Vertex can use an API key; Claude on Vertex cannot (Google answers 401 "API keys are not supported"). */
+const vertexKey = (p) => (p.vertex === 'openapi' && process.env.VERTEX_API_KEY) || null
 
 /** Vertex URL pieces for a route model like "google/gemini-3.6-flash|asia-south1". */
 function vertexModel(p, model) {
@@ -91,7 +96,9 @@ function buildRequest({ provider, model }, { messages, system, temperature = 0.4
   const p = PROVIDERS[provider]
   const vx = p.vertex ? vertexModel(p, model) : null
   // Vertex: Google access token; a user (gcloud) token also names the project that pays for the call.
-  const vertexHeaders = vx ? { Authorization: `Bearer ${token}`, ...(googleTokenKind() === 'user' ? { 'x-goog-user-project': process.env.VERTEX_PROJECT } : {}) } : null
+  const vertexHeaders = !vx ? null
+    : vertexKey(p) ? { 'x-goog-api-key': vertexKey(p) }
+    : { Authorization: `Bearer ${token}`, ...(googleTokenKind() === 'user' ? { 'x-goog-user-project': process.env.VERTEX_PROJECT } : {}) }
   if (p.kind === 'anthropic') {
     return {
       url: vx ? `${vx.base}/publishers/anthropic/models/${vx.id}:${stream ? 'streamRawPredict' : 'rawPredict'}` : `${p.base}/messages`,
@@ -125,7 +132,8 @@ function buildRequest({ provider, model }, { messages, system, temperature = 0.4
 }
 
 async function post(target, opts) {
-  const token = PROVIDERS[target.provider].vertex ? await googleAccessToken() : null
+  const p = PROVIDERS[target.provider]
+  const token = p.vertex && !vertexKey(p) ? await googleAccessToken() : null
   const req = buildRequest(target, opts, token)
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
