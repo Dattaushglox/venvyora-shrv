@@ -16,6 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { CommitteeOut, CouncilOut, PanelOut } from './contract.js'
 import { issuesOf } from './schemas.js'
+import { judgeIndependence } from './model-metadata.js'
 
 export const DEFAULT_CACHE_FILE = new URL('./cache/chennai-cloud-kitchen.json', import.meta.url)
 export const AGENTS = ['council', 'panel', 'committee']
@@ -80,7 +81,9 @@ function decorate(agent, data, c, provenance) {
     return { ...data, mode: 'fallback', note, provenance, cards: data.cards.map((card) => (card.status === 'ok' ? { ...card, tag } : card)) }
   }
   if (agent === 'panel') return { ...data, mode: 'fallback', label: data.status === 'ok' ? `Saved demo. ${data.label}` : data.label, provenance }
-  return { ...data, mode: 'fallback', note, notes: [note, ...data.notes], provenance }
+  // committee: independence from the models the saved run recorded (its council's agents and its judge)
+  const ji = judgeIndependence({ council: (c.answers.council?.agents ?? []).filter((a) => a.ok), judge: data.judge, basis: 'saved_answer' })
+  return { ...data, mode: 'fallback', note, notes: [note, ...data.notes], provenance, judgeIndependence: ji, sameFamilyAsCouncil: !ji.independent && Boolean(ji.councilFamily && ji.judgeFamily) }
 }
 
 /**

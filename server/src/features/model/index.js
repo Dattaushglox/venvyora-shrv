@@ -21,7 +21,7 @@
  */
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { completeJSON } from '../../lib/llm.js'
+import { completeJSON, getRoute } from '../../lib/llm.js'
 import { supabaseAdmin } from '../../lib/supabase.js'
 import { requireAuth } from '../../middleware/auth.js'
 import { AgentError, cleanContext, deepClean, founderPrice, str } from './validate.js'
@@ -29,7 +29,7 @@ import { COUNCIL, builder, committee, experiments, rankTargets } from './agents.
 import { callAgent, publicError, PROMPT_VERSION } from './run.js'
 import { legacyView, runCouncil } from './council.js'
 import { runPanel } from './panel.js'
-import { sameFamily } from './committee.js'
+import { judgeIndependence } from './model-metadata.js'
 import { confidenceReport } from './confidence.js'
 import { decide } from './decide.js'
 import { buildFallback, committeeFallback, councilFallback, experimentsFallback, fallbackNote } from './fallbacks.js'
@@ -57,9 +57,28 @@ const rethrowBadRequest = (e) => { if (e instanceof AgentError && e.status === 4
  * @param complete  ({ task, system, messages, ... }) => { data, meta }   default: completeJSON from server/src/lib/llm.js
  * @param audit     (req) => (meta) => void                                default: insert into ai_logs when Supabase is set
  * @param demoCache createDemoCache() from demo-cache.js                    default: cache/chennai-cloud-kitchen.json
+ * @param routes    (task) => [{ provider, model }]                         default: getRoute from lib/llm.js (the configured, enabled
+ *                  entries). Used only to say which family the council runs on when /committee is called on its own.
  */
-export function createRouter({ complete = (opts) => completeJSON(opts), audit = auditToSupabase, demoCache = createDemoCache() } = {}) {
+export function createRouter({ complete = (opts) => completeJSON(opts), audit = auditToSupabase, demoCache = createDemoCache(), routes = getRoute } = {}) {
   const router = Router()
+
+  /**
+   * The judge fields of a live committee answer. The judge is the model that actually answered (meta); the council is
+   * the models that answered for it in this request, or, when /committee is called on its own, the configured council
+   * route. Model names sent by the caller (council_providers) are never used: they could claim any family.
+   */
+  const judgeFields = (meta, councilRun) => {
+    const ji = councilRun
+      ? judgeIndependence({ council: councilRun.agents.filter((a) => a.ok), judge: meta, basis: councilRun.provenance?.source === 'demo_cache' ? 'saved_answer' : 'this_request' })
+      : judgeIndependence({ council: routes('council'), judge: meta, basis: 'configured_route' })
+    return {
+      judge: { provider: meta.provider, model: meta.model },
+      sameFamilyAsCouncil: !ji.independent && Boolean(ji.councilFamily && ji.judgeFamily),
+      judgeIndependence: ji,
+      notes: ji.flagged ? [ji.reason] : [],
+    }
+  }
   router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Wait a minute and try again.' } }))
 
   router.get('/meta', (_req, res) =>
@@ -68,6 +87,8 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       pipeline: 'build -> (council: four analysts in parallel) -> panel -> simulation -> experiments -> committee. The committee verdict is capped by the engine outcome class.',
       agents: [builder, ...COUNCIL, experiments, committee].map(({ id, name, task, system }) => ({ id, name, route: task, system })),
       demo_cache: demoCache.status(),
+      // from configuration alone: could the judge answer on the council's family? (each live answer reports what actually ran)
+      judge_independence: judgeIndependence({ council: routes('council'), judge: routes('committee'), basis: 'configured_route' }),
     })
   )
 
@@ -121,14 +142,12 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
   }))
 
   // F10 · investment committee
-  router.post('/committee', requireAuth, validated({ input: CommitteeIn, output: CommitteeOut }, async ({ ctx, council, panel, councilProviders }, req) => {
+  router.post('/committee', requireAuth, validated({ input: CommitteeIn, output: CommitteeOut }, async ({ ctx, council, panel }, req) => {
     const withBlocks = { ...ctx, council: council ? deepClean(council, 4) : null, panel: panel ? deepClean(panel, 3) : null }
     try {
       const { out, meta } = await callAgent(committee, withBlocks, { complete })
       audit(req)(meta)
-      const family = councilProviders.some((p) => sameFamily(str(p, 80), `${meta.provider}:${meta.model}`))
-      const notes = family ? ['The judge runs on the same model family as the council. Its checks come from its own role and the verdict cap in code, not from a second model.'] : []
-      return { data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes, mode: 'ai', provenance: live() }, meta }
+      return { data: { ...out, ...judgeFields(meta), mode: 'ai', provenance: live() }, meta }
     } catch (e) {
       rethrowBadRequest(e)
       const saved = demoCache.lookup('committee', ctx, templateOf(ctx))
@@ -185,7 +204,7 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       try {
         const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
         audit(req)(r.meta)
-        committeeOut = r.out
+        committeeOut = { ...r.out, ...judgeFields(r.meta, councilRun ? { agents: councilRun.agents ?? [], provenance: { source: provenance.council?.source } } : { agents: [] }), mode: 'ai' }
         provenance.committee = live()
       } catch (e) {
         // a saved committee weighed the saved council, so it only stands in when the council is saved too

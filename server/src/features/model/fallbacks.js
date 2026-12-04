@@ -16,6 +16,7 @@ import { getRoute } from '../../lib/llm.js'
 import { benchmarkFor, TEMPLATES } from './benchmarks.js'
 import { founderBlocks, founderPriceAssumption, rankTargets } from './agents.js'
 import { capVerdict } from './committee.js'
+import { judgeIndependence } from './model-metadata.js'
 import { clamp, founderPrice, num, round, str } from './validate.js'
 
 const read = (name) => JSON.parse(readFileSync(new URL(`./defaults/${name}.json`, import.meta.url), 'utf8'))
@@ -258,7 +259,7 @@ export function committeeFallback(ctx, note) {
   return {
     verdict, model_verdict: null, max_verdict: ceiling, capped: false,
     memo, receipts, disagreements, riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions,
-    judge: null, sameFamilyAsCouncil: false, notes: [note],
+    judge: null, sameFamilyAsCouncil: false, judgeIndependence: judgeIndependence({ judge: null, basis: 'no_judge' }), notes: [note],
     mode: 'fallback', note,
   }
 }

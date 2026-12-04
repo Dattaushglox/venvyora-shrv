@@ -183,6 +183,18 @@ export const CommitteeOut = z.object({
   conditions: z.array(z.string()),
   judge: z.object({ provider: z.string().nullable(), model: z.string().nullable() }).nullable(),
   sameFamilyAsCouncil: z.boolean(),
+  // Whether the judge is a different, KNOWN model family from the council (model-metadata.js). Every route sets it;
+  // optional only so answers saved before it existed still validate. flagged = !independent.
+  judgeIndependence: z.object({
+    councilProvider: z.string().nullable(),
+    judgeProvider: z.string().nullable(),
+    councilFamily: z.string().nullable(),
+    judgeFamily: z.string().nullable(),
+    independent: z.boolean(),
+    flagged: z.boolean(),
+    reason: z.string(),
+    basis: z.enum(['this_request', 'configured_route', 'saved_answer', 'no_judge']),
+  }).optional(),
   notes: z.array(z.string()),
   mode: Mode,
   note: Note,

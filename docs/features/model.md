@@ -1,6 +1,6 @@
 # Model agents (v2 plan, Stream B): `/api/model`
 
-**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` or `node --test 'server/test/*.test.js'` (137 with a fake model and the core Vertex tests; no key needed. Node 26 rejects a bare directory, so `node --test server/test/` fails)
+**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` or `node --test 'server/test/*.test.js'` (155 with a fake model and the core Vertex tests; no key needed. Node 26 rejects a bare directory, so `node --test server/test/` fails)
 **Status:** every route live with Zod on each request and response and a non-AI fallback on each AI route; the decision engine (`/decide`, `/predict`) is pure code. Checked live on Gemini 3.5 Flash through Vertex AI (Dec 2026).
 
 Code map: `index.js` routes · `contract.js` request/response schemas · `http.js` `validated()` · `prompts.js` every system prompt ·
@@ -40,7 +40,14 @@ Every route (council, committee, panel, experiments) runs on Gemini; see "Models
 Every route (`LLM_ROUTE_COUNCIL`, `_COMMITTEE`, `_PANEL`, `_EXPERIMENTS`) defaults to:
 `vertex:google/gemini-3.5-flash` (asia-south1) → `vertex:google/gemini-3.5-flash|global` → `gemini:gemini-3.6-flash` (AI Studio key).
 
-- **Agents differ by role, not by model.** Each has its own fixed system prompt, forcing question and JSON shape in `prompts.js`. The judge's independence comes from its role (check receipts, never score quality) and the verdict cap enforced in code. Because it shares the council's family, `/committee` adds a note saying so when the caller sends `council_providers` (`"provider:model"` from `/council`'s `data.agents[]`).
+- **Agents differ by role, not by model.** Each has its own fixed system prompt, forcing question and JSON shape in `prompts.js`. The judge's independence comes from its role (check receipts, never score quality) and the verdict cap enforced in code, **not** from a second model family, and every committee answer says so in `judgeIndependence` (below).
+- **Judge independence (`model-metadata.js`).** Every committee answer (`/committee` and `/predict`'s `committee`) carries:
+  `judgeIndependence: { councilProvider, judgeProvider, councilFamily, judgeFamily, independent, flagged, reason, basis }`, with `flagged = !independent`.
+  - The family comes from the **model name**, not the host: Gemini on AI Studio and on Vertex are one family, Claude on Vertex is Claude, and versions never matter (`gemini-3.5-flash` and `gemini-3.6-pro` are one family). A host alone (`vertex`, `groq`, `openrouter`, `ollama`) is unknown.
+  - `independent: true` only when every family on both sides is known and the sides share none. Unknown on either side, or no AI judge, is flagged.
+  - The judge is the model that actually answered. The council is, by `basis`: `this_request` (the analysts that answered in this `/predict` call), `configured_route` (a standalone `/committee`: the server's configured council route), `saved_answer` (the demo cache: the models the saved run recorded) or `no_judge` (rule-based answer).
+  - `council_providers` sent by a caller is still accepted but **ignored** for this: a caller could claim any family.
+  - With the shipped routes (all Gemini) every live answer is `flagged: true` and its reason is added to `notes`. `GET /meta` returns `judge_independence` for the configuration alone. `sameFamilyAsCouncil` stays as before, now `true` only when both families are known and the same.
 - **Setup:** `server/.env` needs `VERTEX_PROJECT` (project number works), `VERTEX_LOCATION=asia-south1` and `VERTEX_API_KEY` (a Vertex API key; Gemini accepts keys). Needs the core change on branch `core/vertex-provider`; until it is merged the router skips `vertex` and the Gemini API entry answers.
 - **Checked live (Dec 2026, on the team project):** `gemini-3.5-flash` answers in asia-south1 through the OpenAI-compatible endpoint with the key; `gemini-3.6-flash` answers 404 there; the global endpoint once refused with "requires an eligible paid billing account", so Mumbai is first.
 
@@ -55,7 +62,7 @@ Every response also carries `mode` (`ai` | `fallback`) and, for a fallback, a `n
 - `POST /panel` returns `{ status:'ok', seats, valid, low, optimal, high, trialShare, buyRate, demandMultipliers[], byProfile[], quotes[5], label }` or `{ status:'skipped', note }`.
 - `POST /experiments` returns `{ targets[], experiments[{assumption, test, durationDays, costInr, passIf}] }`. **Code** ranks the targets (tornado share × how wide the range still is); the AI only writes the tests.
 - `POST /decide` and `POST /predict` return the prediction report described above (`/predict` returns `{ report, council, competitors, cards, panel, committee, notes }`, so a screen gets the agents' outputs as well as the decision).
-- `POST /committee` returns `{ verdict: Invest|Test first|Pass, model_verdict, max_verdict, capped, memo, receipts[], disagreements[], riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions[], judge, sameFamilyAsCouncil, notes }`.
+- `POST /committee` returns `{ verdict: Invest|Test first|Pass, model_verdict, max_verdict, capped, memo, receipts[], disagreements[], riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions[], judge, sameFamilyAsCouncil, judgeIndependence, notes }`.
 - `POST /build` returns `{ name, oneLiner, unit, assumptions[{key, low, likely, high, source, note, ref?, flag?}], missing[], competitors[], caveats[] }`.
 
 ## The demo fixture: Chennai cloud kitchen
@@ -986,12 +993,22 @@ Response (AI; the fake judge said Invest, code capped it at the fixture's Unprov
       "<text written by the model>"
     ],
     "judge": {
-      "provider": "gemini",
-      "model": "gemini-3.6-flash"
+      "provider": "vertex",
+      "model": "google/gemini-3.5-flash"
     },
     "sameFamilyAsCouncil": true,
+    "judgeIndependence": {
+      "councilProvider": "vertex",
+      "judgeProvider": "vertex",
+      "councilFamily": "gemini",
+      "judgeFamily": "gemini",
+      "basis": "configured_route",
+      "independent": false,
+      "flagged": true,
+      "reason": "Council and judge use the same model family (gemini). The judge's checks come from its own role and the verdict cap in code, not from a second model."
+    },
     "notes": [
-      "Judged by the same model provider as the council. Add a second provider key so the judge is a different family."
+      "Council and judge use the same model family (gemini). The judge's checks come from its own role and the verdict cap in code, not from a second model."
     ],
     "mode": "ai"
   },
@@ -1045,6 +1062,16 @@ Response (no key, fallback):
     ],
     "judge": null,
     "sameFamilyAsCouncil": false,
+    "judgeIndependence": {
+      "councilProvider": null,
+      "judgeProvider": null,
+      "councilFamily": null,
+      "judgeFamily": null,
+      "basis": "no_judge",
+      "independent": false,
+      "flagged": true,
+      "reason": "No AI judge ran (rule-based answer), so nothing independent checked the council."
+    },
     "notes": [
       "No AI key is set in server/.env, so this was built from your figures without AI. Add a key to get the AI version."
     ],
