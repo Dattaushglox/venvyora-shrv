@@ -1,0 +1,29 @@
+{
+  "id": "millet-snacks-d2c",
+  "template": "d2c",
+  "name": "Millet snacks, direct to consumer, Chennai",
+  "city": "Chennai",
+  "cityTier": 1,
+  "currency": "INR",
+  "horizonMonths": 36,
+  "capital": { "founderCash": 3000000, "funding": [] },
+  "marketing": { "monthlySpend": 150000, "costPerVisitor": 12, "source": "your_input" },
+  "assumptions": [
+    { "key": "aov", "label": "Average order value", "unit": "INR", "low": 399, "likely": 499, "high": 599, "source": "ai_guess", "why": "A basket of two or three packs (illustrative)" },
+    { "key": "grossMargin", "label": "Gross margin", "unit": "%", "low": 55, "likely": 65, "high": 75, "source": "benchmark", "ref": "base-d2c", "why": "55% to 75% investors expect" },
+    { "key": "shippingPerOrder", "label": "Shipping per order", "unit": "INR", "low": 55, "likely": 70, "high": 90, "source": "ai_guess" },
+    { "key": "paymentFeePct", "label": "Payment gateway fees", "unit": "%", "low": 1.8, "likely": 2.2, "high": 2.5, "source": "benchmark", "ref": "base-d2c", "why": "1.8% to 2.5%" },
+    { "key": "rtoPct", "label": "Return to origin", "unit": "%", "low": 5.3, "likely": 15, "high": 25, "source": "benchmark", "ref": "clickpost", "why": "Prepaid 5.3%, cash on delivery 37.5%; a blend" },
+    { "key": "ordersPerCustomer", "label": "Orders per active customer", "unit": "x", "low": 0.5, "likely": 0.8, "high": 1.2, "source": "ai_guess", "why": "Per month; repeat rate" },
+    { "key": "conversion", "label": "Visitor to first order", "unit": "rate", "low": 0.015, "likely": 0.025, "high": 0.04, "source": "ai_guess", "prior": { "alpha": 2, "beta": 78 }, "why": "At ₹12 a visitor this gives a CAC near ₹480, close to the Meta benchmark of ₹502" },
+    { "key": "churn", "label": "Customers lost each month", "unit": "rate", "low": 0.08, "likely": 0.12, "high": 0.2, "source": "ai_guess" },
+    { "key": "reachableMarket", "label": "Reachable customers", "unit": "customers", "low": 60000, "likely": 120000, "high": 240000, "source": "ai_guess" },
+    { "key": "fixedCosts", "label": "Fixed costs", "unit": "INR", "low": 90000, "likely": 120000, "high": 160000, "source": "ai_guess", "why": "Team, tools and storage, per month" }
+  ],
+  "capacity": { "unitsPerDay": 400, "source": "your_input" },
+  "competitors": [{ "name": "Established millet brands", "price": 320, "weakness": "Weak online brand", "source": "ai_guess" }],
+  "shocks": [],
+  "scenario": "base",
+  "experiments": [],
+  "strategies": []
+}
