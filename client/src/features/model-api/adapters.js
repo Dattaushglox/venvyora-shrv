@@ -58,6 +58,7 @@ export function draftToScreen(build) {
     caveats: build.caveats ?? [],
     stated: build.stated ?? [], // [{ key, value, quote }]: the founder's own numbers, checked against their words
     questions: build.questions ?? [], // [{ key, ask, unit }]: at most two
+    mode: build.mode ?? 'ai', // 'fallback' when the server built it without AI
     capital: build.capital?.founderCash ?? null,
     marketing: build.marketing?.monthlySpend ?? null,
   }

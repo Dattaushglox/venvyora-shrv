@@ -13,7 +13,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // all /api calls go to the Express server in dev — no CORS headaches
-      '/api': 'http://localhost:5000',
+      '/api': `http://localhost:${process.env.API_PORT || 5000}`, // Mac: API_PORT=5050 (AirPlay takes 5000)
     },
   },
 })

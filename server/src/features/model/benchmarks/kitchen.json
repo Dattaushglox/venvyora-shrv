@@ -13,7 +13,7 @@
       "reliability": "Medium (POS vendor, 1 lakh+ outlets)",
       "url": "https://blog.petpooja.com/free-tools/cloud-kitchen-profitability-calculator-free/",
       "checked": "2026-12-05",
-      "note": "Swiggy and Zomato typically charge 18% to 30% commission per order; 18% GST is charged on the commission. The AI's draft is clamped into this band. A newcomer quoted 30% to 35% should type their own rate: the founder's number is tagged as theirs and is never clamped."
+      "note": "Swiggy and Zomato charge 18% to 30% per order, plus 18% GST on the commission. Quoted more? Type your own rate."
     },
     "startupCost": {
       "low": 1000000,

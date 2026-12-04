@@ -101,7 +101,7 @@ export default function NewIdea() {
             <Segmented options={KINDS} value={kind} onChange={(k) => !busy && setKind(k)} />
           </div>
           <div className="flex items-center gap-3 pt-2">
-            <Button size="lg" disabled={busy || idea.trim().length < 15}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} Draft the assumptions</Button>
+            <Button size="lg" disabled={busy || idea.trim().length < 15}>{busy && !review ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} Draft the assumptions</Button>
             {idea.trim().length > 0 && idea.trim().length < 15 && <span className="text-[13px] text-ink-3">A little more detail, please.</span>}
           </div>
         </form>
@@ -111,7 +111,7 @@ export default function NewIdea() {
             {STEPS.map((s, i) => (
               <li key={s} className={cx('flex items-center gap-3 text-[13.5px] transition-opacity', i > step && 'opacity-35')}>
                 <span className={cx('grid size-5 place-items-center rounded-full', i < step || (i === step && note) ? 'bg-ink text-white' : 'shadow-[inset_0_0_0_1.5px_var(--color-rule-2)]')}>
-                  {i < step || (i === step && note) ? <Check size={11} strokeWidth={3} /> : i === step ? <Loader2 size={11} className="animate-spin" /> : null}
+                  {i < step || (i === step && note) ? <Check size={11} strokeWidth={3} /> : i === step && !review ? <Loader2 size={11} className="animate-spin" /> : null}
                 </span>
                 {s}
               </li>
@@ -172,7 +172,8 @@ function Understood({ review, answers, setAnswers, onUse, onSkip }) {
           ))}
         </ul>
       )}
-      {ai && stated.length === 0 && <p className="mt-2 text-[13px] text-ink-3">Your description has no numbers in it, so every figure below is an estimate until you answer.</p>}
+      {ai?.mode === 'fallback' && <p className="mt-1 text-[13px] text-ink-3">The AI was not available, so I could not read the numbers in your description. Answer below and they count as your own.</p>}
+      {ai?.mode !== 'fallback' && ai && stated.length === 0 && <p className="mt-2 text-[13px] text-ink-3">Your description has no numbers in it, so every figure below is an estimate until you answer.</p>}
 
       {ai && (
         <p className="mt-3 text-[13px] text-ink-2">

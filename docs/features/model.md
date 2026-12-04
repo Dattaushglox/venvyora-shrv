@@ -1209,6 +1209,42 @@ The calls and the mapping live in `client/src/features/model-api/` (`api.js`, pu
 
 Tests: `server/test/demo-cache.test.js` (10).
 
+## What the founder said, and the two questions (`stated.js`)
+
+`POST /api/model/build` now also returns `stated` and `questions`.
+
+- **`stated`**: every number the founder wrote, as `{ key, value, quote }`. The builder lists them with the exact words;
+  code keeps a claim only if the quote is in the idea text (case and spacing ignored) and the number is written inside
+  the quote (Indian amounts read: commas, lakh, crore, k, %). A kept value becomes the founder's own figure
+  (`source: "your_input"`, the quote in `note` and `quote`), replaces the AI estimate for that key, and is never
+  clamped to a benchmark. `capital` and `marketing` fill the plan's capital and monthly marketing. A dropped claim adds
+  a caveat ("… was not in your text, so it was ignored").
+- **`questions`**: at most two, for founder-only numbers the idea did not state, most important first: price, capital,
+  capacity, fixed costs, launch cost. Returned with or without AI (the fallback asks them too).
+- The New idea screen shows them as one card, "Here's what I understood", before simulating. Answers are tagged
+  as the founder's own; "Skip the questions" keeps the estimates.
+
+## Benchmark packs: every value has a link
+
+`benchmarks/*.json`: every range and fact has `url` and every range a `checked` date (checked 5 Dec 2026). A built
+assumption inside a benchmark band carries `ref` and `url`; the assumption sheet links it. `test/benchmarks.test.js`
+fails if a link goes missing. Ranges applied today: kitchen commission 18–30% (strict) and setup cost; D2C CAC; SaaS
+monthly churn (Lighter Capital 2025 percentiles, converted) and payment fees.
+
+## Verdicts after the integrator pass
+
+One verdict per reader. Founder screens show the engine v2 **outcome class** (Fragile / Unproven / Viable / Resilient,
+`client/src/features/simulate/engine/classify.js`, applied to the 36-month survival the screens show). The Council and
+the investor report show ONE **Invest / Test first / Pass**: the decision engine's (`/decide`, `/predict`), capped by
+the class; offline, the committee's vote capped the same way. The committee's own verdict appears as one vote.
+Engine v2 is on by default (`localStorage vy.engine = v1` falls back).
+
+## Model routes after the integrator pass
+
+`server/src/lib/llm.js` defaults: `json`, `chat`, `reason`, `vision` start with Vertex Gemini 3.5 Flash (Mumbai, then
+global), then the AI Studio key, then Groq or Anthropic; `fast` starts with Groq. No `.env` route lines are needed.
+Claude on Vertex is off unless `VERTEX_CLAUDE_ENABLED=true`.
+
 ## Open items
 
 1. **Audience profiles are unsourced.** `audiences/*.json` hold profile names only, as the v2 plan says "none are set yet". Until Person 4 fills income, monthly spend, purchase frequency, current alternative and source for each, **the panel returns `skipped`**. Nothing was filled from memory.
