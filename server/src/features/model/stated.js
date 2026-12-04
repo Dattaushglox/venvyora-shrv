@@ -1,0 +1,88 @@
+/*
+ * What the founder already said, and what to ask next. Pure code: no AI call.
+ *
+ * 1. Stated facts. The Model Builder lists every number the founder wrote, each with the exact words it came from.
+ *    Code then checks the claim against the founder's own text: the quote must appear in the idea (ignoring case and
+ *    spacing) and the number must be written inside that quote. A claim that fails either check is dropped, so the AI
+ *    cannot put words in the founder's mouth. A checked fact is the founder's own figure (source "your_input"), never
+ *    clamped to a benchmark, and never replaced by an AI estimate.
+ * 2. Questions. For the few numbers only the founder can know (price, capital, capacity, fixed costs, launch cost),
+ *    code asks about the most important ones the idea did not state: at most two, so it stays a card, not a form.
+ */
+import { LIMITS } from './benchmarks.js'
+
+/** Keys a founder can state besides the assumption keys: they become the plan's capital and marketing. */
+export const PLAN_KEYS = ['capital', 'marketing']
+const PLAN_LIMITS = { capital: [1000, 1_000_000_000], marketing: [0, 100_000_000] }
+
+const squash = (s) => String(s ?? '').toLowerCase().replace(/[‘’“”"']/g, '').replace(/\s+/g, ' ').trim()
+
+const UNIT = [
+  [/^(crores?|cr)\b/, 1e7],
+  [/^(lakhs?|lacs?|l)\b/, 1e5],
+  [/^(k|thousand)\b/, 1e3],
+  [/^%/, 0.01],
+]
+/** Every number written in a piece of text, with Indian multipliers applied: "₹3 lakh" -> 300000, "18%" -> 0.18. */
+export function numbersIn(text) {
+  const out = []
+  const s = String(text ?? '').toLowerCase()
+  const re = /(\d[\d,]*(?:\.\d+)?)\s*/g
+  let m
+  while ((m = re.exec(s))) {
+    const base = Number(m[1].replace(/,/g, ''))
+    if (!Number.isFinite(base)) continue
+    const rest = s.slice(re.lastIndex)
+    const unit = UNIT.find(([r]) => r.test(rest))
+    out.push(base)
+    if (unit) out.push(base * unit[1])
+  }
+  return out
+}
+
+const close = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 0.005)
+
+/**
+ * Checks the builder's `stated` claims against the idea text.
+ * @returns { facts: [{ key, value, quote }], dropped: number }
+ */
+export function verifyStated(claims, idea) {
+  const text = squash(idea)
+  const seen = new Set()
+  const facts = []
+  let dropped = 0
+  for (const c of claims ?? []) {
+    const key = String(c?.key ?? '')
+    const value = Number(c?.value)
+    const quote = String(c?.quote ?? '').trim()
+    const limits = LIMITS[key] ?? PLAN_LIMITS[key]
+    const ok = limits && !seen.has(key) && Number.isFinite(value) && value >= limits[0] && value <= limits[1]
+      && quote.length >= 2 && text.includes(squash(quote)) && numbersIn(quote).some((n) => close(n, value))
+    if (!ok) { dropped++; continue }
+    seen.add(key)
+    facts.push({ key, value, quote: quote.slice(0, 160) })
+  }
+  return { facts, dropped }
+}
+
+/** A stated fact as an assumption the founder owns: one value, their words as the note. */
+export const statedAssumption = ({ key, value, quote }) => ({ key, low: value, likely: value, high: value, source: 'your_input', quote, note: `You wrote: "${quote}"` })
+
+const UNIT_WORD = { order: 'order', customer: 'customer', subscriber: 'subscription' }
+/** Founder-only numbers, most important first, with the question the card asks. */
+export const QUESTIONS = [
+  { key: 'price', unit: '₹', ask: (u) => `What will you charge for one ${u}?` },
+  { key: 'capital', unit: '₹', ask: () => 'How much money can you put in at launch?' },
+  { key: 'capacity', unit: 'per month', ask: (u) => `How many ${u}s can you deliver in a month at most?` },
+  { key: 'fixedCosts', unit: '₹ a month', ask: () => 'What will you spend each month whatever you sell (rent, salaries, tools)?' },
+  { key: 'startupCost', unit: '₹', ask: () => 'What will it cost to launch, one time?' },
+]
+
+/** Up to `max` questions for founder-only numbers that were neither stated in the idea nor typed in the form. */
+export function questionsFor({ stated = [], request = {}, unit = 'order', max = 2 }) {
+  const known = new Set(stated.map((f) => f.key))
+  if (request.price) known.add('price')
+  if (request.capital !== undefined) known.add('capital')
+  const u = UNIT_WORD[unit] ?? 'order'
+  return QUESTIONS.filter((q) => !known.has(q.key)).slice(0, max).map((q) => ({ key: q.key, ask: q.ask(u), unit: q.unit }))
+}

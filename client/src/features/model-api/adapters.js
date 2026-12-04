@@ -47,9 +47,19 @@ export function draftToScreen(build) {
     name: build.name,
     one_liner: build.oneLiner,
     unit: build.unit,
-    assumptions: (build.assumptions ?? []).map((a) => ({ key: a.key, low: a.low, likely: a.likely, high: a.high, source: a.source === 'benchmark' ? 'benchmark' : 'ai', note: [a.note, a.flag].filter(Boolean).join(' · ') })),
+    assumptions: (build.assumptions ?? []).map((a) => ({
+      key: a.key, low: a.low, likely: a.likely, high: a.high,
+      source: a.source === 'benchmark' ? 'benchmark' : a.source === 'your_input' ? 'user' : 'ai',
+      note: [a.note, a.flag].filter(Boolean).join(' · '),
+      ...(a.url ? { url: a.url, ref: a.ref } : {}),
+      ...(a.quote ? { quote: a.quote } : {}),
+    })),
     competitors: (build.competitors ?? []).map((c) => ({ name: c.name, note: c.note || 'AI guess, please confirm' })),
     caveats: build.caveats ?? [],
+    stated: build.stated ?? [], // [{ key, value, quote }]: the founder's own numbers, checked against their words
+    questions: build.questions ?? [], // [{ key, ask, unit }]: at most two
+    capital: build.capital?.founderCash ?? null,
+    marketing: build.marketing?.monthlySpend ?? null,
   }
 }
 

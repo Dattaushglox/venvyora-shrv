@@ -36,6 +36,7 @@ import { buildFallback, committeeFallback, councilFallback, experimentsFallback,
 import { BuildIn, BuildOut, CommitteeIn, CommitteeOut, CouncilIn, CouncilOut, ExperimentsIn, ExperimentsOut, PanelIn, PanelOut, templateFrom } from './contract.js'
 import { validated } from './http.js'
 import { createDemoCache, live, ruleBased } from './demo-cache.js'
+import { questionsFor } from './stated.js'
 
 /** One row per agent call in ai_logs, like /api/ai does. A failed insert never affects the response. */
 const auditToSupabase = (req) => (m) =>
@@ -97,10 +98,11 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
     try {
       const { out, meta } = await callAgent(builder, request, { complete })
       audit(req)(meta)
-      return { data: { ...out, status: 'ok', mode: 'ai' }, meta }
+      return { data: { ...out, questions: questionsFor({ stated: out.stated, request, unit: out.unit }), status: 'ok', mode: 'ai' }, meta }
     } catch (e) {
       rethrowBadRequest(e)
-      return { data: buildFallback(request, fellBack(builder.task, e)), meta: { agent: builder.id, fallback: true } }
+      const fb = buildFallback(request, fellBack(builder.task, e))
+      return { data: { ...fb, stated: [], questions: questionsFor({ request, unit: fb.unit }) }, meta: { agent: builder.id, fallback: true } }
     }
   }))
 

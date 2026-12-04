@@ -73,6 +73,7 @@ export const buildOut = z.object({
   assumptions: A(z.object({ key: T(40), low: N, likely: N, high: N, note: z.string().transform((s) => str(s, 200)) }), 20, 1),
   competitors: A(z.object({ name: T(80), note: z.string().transform((s) => str(s, 200)) }), 4),
   caveats: A(T(200), 3),
+  stated: A(z.object({ key: T(40), value: N, quote: T(200) }), 12).optional().default([]),
 })
 
 // Panel interview, step 1 (no price shown) and step 2 (the founder's price shown).

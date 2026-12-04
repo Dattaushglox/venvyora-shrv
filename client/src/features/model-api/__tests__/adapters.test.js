@@ -83,6 +83,24 @@ test('the Idea screen draft: sources become the screen tags and benchmark flags 
   assert.equal(d.competitors[0].note, 'AI guess, please confirm')
   assert.equal(draftToScreen(null), null)
 })
+test('the Idea screen draft: a number the founder wrote becomes their own (user), with their words; links and questions pass through', () => {
+  const d = draftToScreen({
+    name: 'Tiffin', oneLiner: 'Tiffins', unit: 'subscriber',
+    assumptions: [
+      { key: 'price', low: 2500, likely: 2500, high: 2500, source: 'your_input', note: 'You wrote: "₹2,500 a month"', quote: '₹2,500 a month' },
+      { key: 'platformFee', low: 0.2, likely: 0.25, high: 0.3, source: 'benchmark', note: 'x', ref: 'Petpooja', url: 'https://blog.petpooja.com/x' },
+    ],
+    stated: [{ key: 'price', value: 2500, quote: '₹2,500 a month' }],
+    questions: [{ key: 'capital', ask: 'How much money can you put in at launch?', unit: '₹' }],
+    capital: { founderCash: 300000, source: 'your_input' },
+    competitors: [], caveats: [],
+  })
+  assert.deepEqual(d.assumptions.map((a) => a.source), ['user', 'benchmark'])
+  assert.equal(d.assumptions[0].quote, '₹2,500 a month')
+  assert.equal(d.assumptions[1].url, 'https://blog.petpooja.com/x')
+  assert.equal(d.questions[0].key, 'capital')
+  assert.equal(d.capital, 300000)
+})
 test('every status the decision report can show has a badge tone, and words carry the meaning', () => {
   for (const s of ['ok', 'watch', 'flag', 'not assessed']) assert.ok(AUDIT_TONE[s])
   for (const s of ['High', 'Medium', 'Low', 'Not assessed']) assert.ok(LEVEL_TONE[s])

@@ -17,11 +17,12 @@ function merge(template, draft) {
     const d = got[base.key]
     const nums = d && [d.low, d.likely, d.high].map(Number)
     const ok = nums && nums.every(Number.isFinite) && nums[0] >= 0 && nums[0] <= nums[1] && nums[1] <= nums[2] && (base.unit !== '%' || nums[2] <= 1)
+    const source = ['benchmark', 'user'].includes(d?.source) ? d.source : 'ai'
     return ok
-      ? { ...base, low: nums[0], likely: nums[1], high: nums[2], source: d.source === 'benchmark' ? 'benchmark' : 'ai', note: String(d.note || (d.source === 'benchmark' ? 'From a published benchmark' : 'AI estimate')).slice(0, 160) }
+      ? { ...base, low: nums[0], likely: nums[1], high: nums[2], source, note: String(d.note || (source === 'benchmark' ? 'From a published benchmark' : 'AI estimate')).slice(0, 160), ...(d.url ? { url: d.url } : {}), ...(d.quote ? { quote: d.quote } : {}) }
       : { ...base, source: 'sample', note: `Starting figure from the ${template.name.toLowerCase()} sample — replace it.` }
   })
-  return { assumptions, ok: assumptions.filter((a) => a.source === 'ai' || a.source === 'benchmark').length }
+  return { assumptions, ok: assumptions.filter((a) => a.source !== 'sample').length }
 }
 
 const shortName = (t) => { const w = t.replace(/^(a|an|the)\s+/i, '').split(/\s+/).slice(0, 4).join(' ').replace(/[,.;:]$/, ''); return w.charAt(0).toUpperCase() + w.slice(1) }
@@ -34,6 +35,8 @@ export default function NewIdea() {
   const [kind, setKind] = useState(KINDS[0])
   const [step, setStep] = useState(-1)
   const [note, setNote] = useState('')
+  const [review, setReview] = useState(null) // { template, ai, meta } while the founder checks what the AI understood
+  const [answers, setAnswers] = useState({})
 
   const openSample = (t) => { create(fromTemplate(t)); nav('/app') }
 
@@ -51,8 +54,18 @@ export default function NewIdea() {
     } catch { /* no AI key: fall back to the closest sample */ }
     clearInterval(tick)
     setStep(STEPS.length - 1)
+    setAnswers({})
+    setReview({ template, ai, meta })
+  }
 
-    const { assumptions, ok } = merge(template, ai)
+  /** Builds the venture from the draft plus the founder's answers. An answered question is the founder's own figure. */
+  function finish(useAnswers) {
+    const { template, ai, meta } = review
+    const { assumptions: merged, ok } = merge(template, ai)
+    const typed = useAnswers ? Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, Number(String(v).replace(/[,\s₹]/g, ''))]).filter(([, v]) => Number.isFinite(v) && v > 0)) : {}
+    const assumptions = merged.map((a) => (typed[a.key] ? { ...a, low: typed[a.key], likely: typed[a.key], high: typed[a.key], source: 'user', note: 'Your answer.' } : a))
+    const capital = typed.capital ?? ai?.capital ?? null
+    const marketing = ai?.marketing ?? null
     const v = fromTemplate(template, {
       sample: false,
       name: (ai?.name || shortName(idea)).slice(0, 48),
@@ -63,8 +76,10 @@ export default function NewIdea() {
       competitors: Array.isArray(ai?.competitors) && ai.competitors.length ? ai.competitors.slice(0, 5) : template.competitors.map((c) => ({ ...c, note: `${c.note} (from the sample — check it)` })),
       drafted: ai ? `Drafted by ${meta}: ${ok} of ${assumptions.length} assumptions` : `No AI available — started from the ${template.name.toLowerCase()} sample`,
     })
+    if (capital) v.levers = { ...v.levers, capital }
+    if (marketing !== null) v.levers = { ...v.levers, marketing }
     setNote(v.drafted)
-    setTimeout(() => { create(v); nav('/app/assumptions') }, 700)
+    create(v); nav('/app/assumptions')
   }
 
   const busy = step >= 0
@@ -104,6 +119,7 @@ export default function NewIdea() {
             {note && <li className="pt-1 text-[12.5px] text-ink-3">{note}</li>}
           </ol>
         )}
+        {review && <Understood review={review} answers={answers} setAnswers={setAnswers} onUse={() => finish(true)} onSkip={() => finish(false)} />}
       </Card>
 
       <div className="grid content-start gap-4">
@@ -120,5 +136,70 @@ export default function NewIdea() {
         ))}
       </div>
     </div>
+  )
+}
+
+const LABEL = Object.fromEntries(TEMPLATES[0].assumptions.map((a) => [a.key, a.label]))
+const keyLabel = (k) => ({ capital: 'Money to start', marketing: 'Marketing per month' }[k] ?? LABEL[k] ?? k)
+const money = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`
+const showValue = (k, v) => (['platformFee', 'churn', 'referral'].includes(k) ? `${+(v * 100).toFixed(1)}%` : ['marketSize', 'capacity', 'ordersPerCustomer'].includes(k) ? v.toLocaleString('en-IN') : money(v))
+
+/** "Here's what I understood": the founder's own numbers with their words, the sourced ones, and at most two questions. */
+function Understood({ review, answers, setAnswers, onUse, onSkip }) {
+  const { ai, template } = review
+  const stated = ai?.stated ?? []
+  const sourced = (ai?.assumptions ?? []).filter((a) => a.source === 'benchmark')
+  const guesses = (ai?.assumptions ?? []).filter((a) => a.source === 'ai').length
+  const questions = ai?.questions ?? [
+    { key: 'price', ask: 'What will you charge for one sale?', unit: '₹' },
+    { key: 'capital', ask: 'How much money can you put in at launch?', unit: '₹' },
+  ]
+  return (
+    <section aria-labelledby="understood-title" className="mt-6 border-t border-rule pt-5">
+      <h3 id="understood-title" className="text-[18px] tracking-[-.02em]">Here's what I understood</h3>
+      {!ai && <p className="mt-1 text-[13px] text-ink-3">No AI available, so this starts from the {template.name.toLowerCase()} sample. Your answers below still count as your own numbers.</p>}
+
+      {stated.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {stated.map((f) => (
+            <li key={f.key} className="flex flex-wrap items-baseline gap-2 text-[13.5px]">
+              <Badge tone="up">You said</Badge>
+              <span className="font-medium">{keyLabel(f.key)}</span>
+              <span className="num">{showValue(f.key, f.value)}</span>
+              <span className="text-ink-3">“{f.quote}”</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ai && stated.length === 0 && <p className="mt-2 text-[13px] text-ink-3">Your description has no numbers in it, so every figure below is an estimate until you answer.</p>}
+
+      {ai && (
+        <p className="mt-3 text-[13px] text-ink-2">
+          {sourced.length > 0 && <>{sourced.length} from published benchmarks{sourced.some((a) => a.url) && <> ({sourced.filter((a) => a.url).map((a, i) => <a key={a.key} href={a.url} target="_blank" rel="noreferrer" className="underline decoration-rule-2 underline-offset-2 hover:text-ink">{i ? ', ' : ''}{keyLabel(a.key).toLowerCase()}</a>)})</>}; </>}
+          {guesses} AI estimate{guesses === 1 ? '' : 's'}, labelled as guesses. Each one counts for little in the Evidence Score until you test it.
+        </p>
+      )}
+
+      {questions.length > 0 && (
+        <div className="mt-4 grid gap-3">
+          <p className="text-[12px] uppercase tracking-[.08em] text-ink-3">Only you know {questions.length === 1 ? 'this' : 'these'}</p>
+          {questions.map((q) => (
+            <label key={q.key} className="grid gap-1.5 text-[13.5px]">
+              <span>{q.ask} <span className="text-ink-3">({q.unit})</span></span>
+              <input
+                inputMode="decimal" value={answers[q.key] ?? ''} onChange={(e) => setAnswers((a) => ({ ...a, [q.key]: e.target.value }))}
+                placeholder="Leave empty to keep the estimate"
+                className="h-10 w-full max-w-[280px] rounded-full bg-sheet px-4 text-[14px] shadow-[inset_0_0_0_1px_var(--color-rule-2)] outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <Button onClick={onUse}>Use this and simulate <ArrowRight size={15} /></Button>
+        <Button variant="ghost" onClick={onSkip}>Skip the questions</Button>
+      </div>
+    </section>
   )
 }

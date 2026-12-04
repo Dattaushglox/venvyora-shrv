@@ -17,6 +17,7 @@
 import { buildOut, committeeOut, customerOut, executionerOut, experimentsOut, positioningOut, pricingOut } from './schemas.js'
 import { AgentError, clamp, founderPrice, round, safeKey, str } from './validate.js'
 import { LIMITS, benchmarkFor } from './benchmarks.js'
+import { statedAssumption, verifyStated } from './stated.js'
 import { capVerdict } from './committee.js'
 import { BUILDER, COMMITTEE, CUSTOMER, EXECUTIONER, EXPERIMENTS, POSITIONING, PRICING } from './prompts.js'
 
@@ -183,15 +184,28 @@ export const builder = {
       .map((a) => cleanAssumption(a.key, [a.low, a.likely, a.high], str(a.note, 200), pack))
     if (founder) { assumptions.unshift(founder); seen.add('price') }
     if (!assumptions.some((a) => a.source !== 'your_input')) throw new AgentError(`give low, likely, high and a note for keys from: ${Object.keys(LIMITS).join(', ')}`)
+    // numbers the founder wrote, each checked against their own words; they replace the AI's estimate for that key
+    const { facts, dropped } = verifyStated(o.stated, req.idea)
+    for (const f of facts) {
+      if (!(f.key in LIMITS) || (founder && f.key === 'price')) continue
+      const i = assumptions.findIndex((a) => a.key === f.key)
+      if (i >= 0) assumptions[i] = statedAssumption(f)
+      else { assumptions.push(statedAssumption(f)); seen.add(f.key) }
+    }
+    const blocks = founderBlocks(req)
+    const said = Object.fromEntries(facts.map((f) => [f.key, f.value]))
+    if (!blocks.capital && said.capital) blocks.capital = { founderCash: said.capital, source: 'your_input' }
+    if (!blocks.marketing && said.marketing !== undefined) blocks.marketing = { monthlySpend: said.marketing, source: 'your_input' }
     return {
       name: o.name,
       oneLiner: o.oneLiner,
       unit: o.unit,
       assumptions,
       missing: Object.keys(LIMITS).filter((k) => !seen.has(k)), // the client keeps its own default for these
-      ...founderBlocks(req),
+      ...blocks,
       competitors: o.competitors.map((c) => ({ ...c, source: 'ai_guess', confirm: true })),
-      caveats: o.caveats,
+      caveats: dropped ? [...o.caveats, `${dropped} number${dropped > 1 ? 's' : ''} the AI said you wrote ${dropped > 1 ? 'were' : 'was'} not in your text, so ${dropped > 1 ? 'they were' : 'it was'} ignored.`] : o.caveats,
+      stated: facts,
     }
   },
   text: (o) => lines(o.oneLiner, o.assumptions.map((a) => a.note), o.caveats),

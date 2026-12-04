@@ -132,7 +132,7 @@ test('numbers the agent invented come back as warnings', async () => {
   const bad = { ...GOOD.executioner, finding: 'The market is 7,00,000 people.' }
   const { meta } = await callAgent(executioner, ctx(), { complete: fake({ executioner: bad }) })
   assert.ok(meta.warnings.some((w) => w.startsWith('700000')))
-  assert.equal(meta.prompt_version, 'model-v2.0')
+  assert.equal(meta.prompt_version, 'model-v2.1')
 })
 
 // ── the four council agents ─────────────────────────────────────────────────────────────────────────

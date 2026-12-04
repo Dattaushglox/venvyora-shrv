@@ -34,6 +34,8 @@ export const Assumption = z.object({
   source: z.enum([...new Set([...CLIENT_SOURCES, ...PLAN_SOURCES])]),
   note: z.string().optional(),
   ref: z.string().optional(),
+  url: z.string().optional(), // the benchmark's source link
+  quote: z.string().optional(), // the founder's own words, for a value they stated
   flag: z.string().optional(),
   clamped: z.literal(true).optional(), // code moved the AI's numbers; `original` keeps them
   original: z.object({ low: finite, likely: finite, high: finite }).optional(),

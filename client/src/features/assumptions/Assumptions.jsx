@@ -86,7 +86,7 @@ export default function Assumptions() {
               <tr key={a.key} className="border-b border-rule align-top last:border-0">
                 <td className="py-3 pl-5 pr-4">
                   <div className="font-medium">{a.label}{a.per && <span className="font-normal text-ink-3"> / {a.per === 'unit' ? venture.unit : a.per}</span>}</div>
-                  <div className="mt-0.5 max-w-[46ch] text-[12px] text-ink-3">{a.note || a.hint}</div>
+                  <div className="mt-0.5 max-w-[46ch] text-[12px] text-ink-3">{a.note || a.hint}{a.url && a.source === 'benchmark' && <> · <a href={a.url} target="_blank" rel="noreferrer" className="underline decoration-rule-2 underline-offset-2 hover:text-ink">source</a></>}</div>
                 </td>
                 {['low', 'likely', 'high'].map((f) => (
                   <td key={f} className="py-2.5 pr-2"><NumCell a={a} field={f} onChange={(field, val) => set(a.key, { [field]: val })} /></td>

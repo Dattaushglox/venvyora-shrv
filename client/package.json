@@ -6,7 +6,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:model-api": "node --test \"src/features/model-api/__tests__/*.test.js\"",
-    "test:engine": "node --test \"src/features/simulate/engine/__tests__/*.test.js\""
+    "test:engine": "node --test \"src/features/simulate/engine/__tests__/*.test.js\"",
+    "test:sim": "node --test \"src/lib/sim/__tests__/*.test.js\"",
+    "test": "npm run test:engine && npm run test:model-api && npm run test:sim"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
