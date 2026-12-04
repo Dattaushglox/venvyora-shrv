@@ -18,7 +18,8 @@ export function tornado(model, opts = {}, deps = { monteCarlo: realMonteCarlo })
     const mk = (x) => go(mode === 'likely' ? { ...likelyPins, [a.key]: x } : { [a.key]: x })
     const lo = mk(a.low), hi = mk(a.high)
     const swing = mode === 'likely' ? Math.abs(hi.cash24.p50 - lo.cash24.p50) : Math.abs(hi.survival - lo.survival)
-    rows.push({ key: a.key, label: a.label, low: a.low, high: a.high, swing, survivalAtLow: lo.survival, survivalAtHigh: hi.survival, cash24AtLow: lo.cash24.p50, cash24AtHigh: hi.cash24.p50 })
+    // cashSwing is always measured: when survival sits at 0% or 100% for every pin, it is the only signal of what matters
+    rows.push({ key: a.key, label: a.label, low: a.low, high: a.high, swing, cashSwing: Math.abs(hi.cash24.p50 - lo.cash24.p50), survivalAtLow: lo.survival, survivalAtHigh: hi.survival, cash24AtLow: lo.cash24.p50, cash24AtHigh: hi.cash24.p50 })
   }
-  return rows.sort((x, y) => y.swing - x.swing)
+  return rows.sort((x, y) => y.swing - x.swing || y.cashSwing - x.cashSwing)
 }

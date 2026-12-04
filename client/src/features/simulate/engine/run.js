@@ -8,8 +8,12 @@
  *   revenue   active x ordersPerCustomer x aov x priceMultiplier x (1 - commission)
  *   costs     variable + fixed + marketing
  *   cash      cash + revenue - costs + funding due this month
- * A run FAILS the first month cash is below zero with no funding left. It stays failed: after that the business is dead
- * (no customers, no revenue, no costs, cash frozen), so a failed run can never recover.
+ * A run FAILS the first month cash is below zero and the money arriving within the next BRIDGE_MONTHS (funding due plus
+ * receivables still to be collected) does not cover the hole. A promise of money years away keeps nobody alive: before this
+ * rule a ₹1 funding event at month 35 meant no run could ever fail, and a delayed round never hurt. It stays failed: after
+ * that the business is dead (no customers, no revenue, no costs, cash frozen), so a failed run can never recover.
+ * Customers can never exceed the reachable market: each person is acquired once (or, with bass.replenish, the active base
+ * stays inside the market), however many demand multipliers stack up.
  * Break-even is the first month of three in a row with revenue >= costs.
  */
 import { economics, valuesOf } from './economics.js'
@@ -19,6 +23,8 @@ import { firedShocks, fundingDelay, modifiersAt } from './shocks.js'
 export const DEFAULT_BASS = { p: 0.03, q: 0.38 }
 const DEFAULT_TRIAL_SHARE = 0.3 // our calibration choice when no buyer panel exists; the panel's trialShare replaces it
 const DEFAULT_ELASTICITY = 1.5
+/** Months a business can run below zero (unpaid bills, a short bridge) while money it is owed or promised arrives. */
+export const BRIDGE_MONTHS = 3
 
 export function bassF(t, p, q) {
   if (t <= 0) return 0
@@ -43,7 +49,8 @@ export function runOne(model, draws, ctx = {}) {
   const { p, q } = model.bass ?? DEFAULT_BASS
 
   const aovLikely = model.assumptions.find((a) => a.key === 'aov')?.likely ?? v.aov
-  const priceMult = pol.price ? pol.price / aovLikely : pol.priceMultiplier ?? 1
+  const rawMult = pol.price ? pol.price / aovLikely : pol.priceMultiplier ?? 1
+  const priceMult = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : 1 // a zero, negative or missing price is ignored, not simulated
   const demandPrice = demandAt(model.panel, model.elasticity ?? DEFAULT_ELASTICITY, priceMult, aovLikely * priceMult)
   const marketing = model.marketing.monthlySpend * (pol.marketingMultiplier ?? 1)
   // optional: each extra rupee of marketing reaches a slightly less likely buyer (CAC x (spend / refSpend)^0.4)
@@ -56,18 +63,21 @@ export function runOne(model, draws, ctx = {}) {
 
   const delay = fundingDelay(shocks, scenario)
   const events = [...model.capital.funding.filter((f) => f.amount > 0), ...(pol.extraFunding ?? [])].map((f) => ({ amount: f.amount, month: f.month + delay }))
-  let cash = model.capital.founderCash - eco.setup + events.filter((e) => e.month <= 0).reduce((s, e) => s + e.amount, 0)
+  let funded = events.filter((e) => e.month <= 0).reduce((s, e) => s + e.amount, 0) // outside money received so far
+  let cash = model.capital.founderCash - eco.setup + funded
 
   const payLag = Math.max(0, Math.round(model.paymentLag ?? 0)) // months between a sale and its cash
   const receivables = Array(payLag).fill(0)
   const A = () => new Float64Array(H)
-  const out = { cash: A(), revenue: A(), costs: A(), profit: A(), active: A(), newCustomers: A(), variable: A(), fixed: A(), marketing: A(), units: A(), demand: A() }
+  const out = { cash: A(), revenue: A(), costs: A(), profit: A(), active: A(), newCustomers: A(), variable: A(), fixed: A(), marketing: A(), units: A(), demand: A(), funded: A() }
+  const market = Math.max(0, v.reachableMarket ?? Infinity)
+  let acquired = 0 // everyone ever won; without replenish nobody is won twice
   let active = 0, failedAt = null, negativeAt = null, breakEven = null, streak = 0, bottleneck = null
   let churnMax = v.churn, aovFactorMin = 1
 
   for (let t = 1; t <= H; t++) {
     const i = t - 1
-    if (failedAt !== null) { out.cash[i] = cash; continue } // dead: everything else stays zero
+    if (failedAt !== null) { out.cash[i] = cash; out.funded[i] = funded; continue } // dead: everything else stays zero
 
     const mods = modifiersAt(t, shocks, scenario, { model, aov: v.aov })
     const ts = t - lag
@@ -84,7 +94,9 @@ export function runOne(model, draws, ctx = {}) {
     const churn = clamp(v.churn + mods.churnAdd, 0, 1)
     const retained = active * (1 - churn)
     const room = Math.max(0, capCustomers - retained)
-    const added = Math.min(wanted, room)
+    const marketRoom = Math.max(0, model.bass?.replenish ? market - retained : market - acquired)
+    const added = Math.min(wanted, room, marketRoom)
+    acquired += added
     if (!bottleneck) {
       if (wanted > room + 1e-9) bottleneck = { limit: 'capacity', month: t }
       else if (bought < adopters - 1e-9) bottleneck = { limit: 'marketing', month: t }
@@ -93,12 +105,16 @@ export function runOne(model, draws, ctx = {}) {
 
     const demand = active * eco.orders * mods.unitsMult
     const units = Math.min(demand, capMonthly)
-    const revenue = units * v.aov * mods.aovMult * priceMult * (1 - clamp(eco.commission + mods.commissionAdd, 0, 1)) * eco.keep
-    const variable = units * eco.variable * mods.varMult
+    const price = v.aov * mods.aovMult * priceMult // what a buyer actually pays this month
+    const revenue = units * price * (1 - clamp(eco.commission + mods.commissionAdd, 0, 1)) * eco.keep
+    // goods and shipping cost the same whatever the price; payment fees follow the price actually charged
+    const variable = units * eco.variable * mods.varMult + units * price * eco.feePct
     const costs = variable + eco.fixed + marketing
     const due = events.filter((e) => e.month === t).reduce((s, e) => s + e.amount, 0)
     receivables.push(revenue)
     cash += receivables.shift() - costs + due
+    funded += due
+    out.funded[i] = funded
 
     out.cash[i] = cash; out.revenue[i] = revenue; out.costs[i] = costs; out.profit[i] = revenue - costs
     out.active[i] = active; out.newCustomers[i] = added; out.variable[i] = variable; out.fixed[i] = eco.fixed; out.marketing[i] = marketing; out.units[i] = units; out.demand[i] = demand
@@ -106,7 +122,8 @@ export function runOne(model, draws, ctx = {}) {
     aovFactorMin = Math.min(aovFactorMin, mods.aovMult)
 
     if (cash < 0 && negativeAt === null) negativeAt = t
-    if (cash < 0 && !events.some((e) => e.month > t)) {
+    const incoming = cash < 0 ? events.filter((e) => e.month > t && e.month <= t + BRIDGE_MONTHS).reduce((s, e) => s + e.amount, 0) + receivables.slice(0, BRIDGE_MONTHS).reduce((s, x) => s + x, 0) : 0
+    if (cash < 0 && cash + incoming < 0) {
       failedAt = t
       if (!bottleneck) bottleneck = { limit: 'cash', month: t }
       continue

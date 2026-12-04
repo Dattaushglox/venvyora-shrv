@@ -46,13 +46,15 @@ test('the Evidence Score rises with the experiment and stays between 0 and 100',
 test('more trials narrow it further, so the score keeps rising', () => {
   assert.ok(evidenceScore(withExperiment(2000, 140), torn) > evidenceScore(withExperiment(200, 14), torn))
 })
-test('testNext ranks by swing x remaining width: a tested assumption drops down the list', () => {
+test('testNext ranks by importance (share of swing) x remaining width: a tested assumption drops down the list', () => {
   const before = testNext(kitchen(), torn), after = testNext(withExperiment(50000, 3500), torn)
   assert.equal(before[0].key, 'conversion')
   assert.ok(after.find((t) => t.key === 'conversion').score < before.find((t) => t.key === 'conversion').score)
   assert.notEqual(after[0].key, 'conversion')
   const c = after.find((t) => t.key === 'conversion')
-  assert.ok(Math.abs(c.score - c.swing * c.remainingWidth) < 1e-12)
+  const total = torn.reduce((s, t) => s + t.swing, 0)
+  assert.ok(Math.abs(c.weight - c.swing / total) < 1e-12)
+  assert.ok(Math.abs(c.score - c.weight * c.remainingWidth) < 1e-12)
   for (let i = 1; i < before.length; i++) assert.ok(before[i - 1].score >= before[i].score)
 })
 test('betaBand and betaWidth are deterministic', () => {

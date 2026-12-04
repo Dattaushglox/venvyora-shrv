@@ -82,9 +82,31 @@ How a venture becomes a v2 model (`ventureToModel`): the venture's own assumptio
 
 1. **Bass formula is the plan's, literally.** Each adopter counts once, so churned customers never return and survival falls sharply after the adoption peak (kitchen fixture: about 73% at month 24, much lower at month 36). `model.bass.replenish: true` lets churned customers rejoin the pool; it is off by default and tested.
 2. **Tornado**: with the others "at likely" every run is identical, so survival is 0 or 1. The default mode keeps the others' uncertainty (swing = change in survival); `mode: 'likely'` is the literal reading and ranks by month-24 cash.
-3. **"No funding left"**: a run fails when cash is below zero and no funding is still scheduled. Cash can be negative while a later round is pending (`negativeAt` records it; `runway` uses it).
+3. **"No funding left"** became a bridge: a run fails when cash is below zero and the money due within the next 3 months (`BRIDGE_MONTHS`: funding plus receivables) does not cover the hole. Cash can be negative while a near round is pending (`negativeAt` records it; `runway` uses it). See "Loopholes closed".
 4. **Trial share** defaults to 0.3 when there is no buyer panel (our calibration choice); a panel's `trialShare` replaces it.
 5. **Price changes** use the panel's demand curve, or constant elasticity 1.5 without one.
 6. **Raise at month 6** adds half the founder's cash at month 6 unless `raiseAmount` is given.
 7. **Fixture numbers** are illustrative: benchmark values from plan pages 19–20, the rest AI guesses and labelled so.
 8. **Bass p and q** are defaults (0.03, 0.38); no benchmark exists for them in the plan.
+
+## Loopholes closed (5 Dec 2026)
+
+Each has a test in `__tests__/loopholes.test.js` that fails on the old behaviour.
+
+| # | Loophole | Before | Now |
+|---|---|---|---|
+| 1 | Far-off funding | Any funding event later in the plan (even ₹1 at month 35) meant a run could never fail, and the "funding delayed" shock and the Downturn's late funding never hurt | Below zero, a run survives only if the money due within 3 months (funding plus receivables) covers the hole |
+| 2 | Market ceiling | Stacked demand multipliers (boom, festive, a deep price cut) could win more customers than the reachable market holds | Each person is won once (or, with `replenish`, the active base stays inside the market) |
+| 3 | Unbounded price elasticity | Without a panel, a 95% price cut multiplied demand about 90x | Capped at 3x, the same ceiling as the panel curve |
+| 4 | Zero or negative price policy | Infinite demand or free goods | Ignored; the founder's price is used |
+| 5 | Payment fees | Charged on the list price, so a price war or a discount did not lower them | A share of the price actually charged |
+| 6 | Negative or impossible inputs | A negative cost, a 140% food cost or a churn of 1.5 was accepted | The schema refuses negative values, percentages over 100 and rates over 1 |
+| 7 | Short horizon | A 6-month model reported survival at month 6 and could be classed Resilient | `analyse` extends the horizon to month 24 at least |
+| 8 | Evidence Score stuck at 0 | When survival is 0% or 100% at every tornado pin, all swings were 0, so the score stayed 0 (class stuck at Unproven) however much was tested | Weights fall back to the month-24 cash swing (`importance()` in bayes.js) |
+| 9 | Default alive from one run | Read off the single median run | Judged across all runs: default alive when at least half break even before running out (`defaultAliveShare` is reported) |
+| 10 | "Demand" failures never labelled | The yardstick was the median of all runs, dead ones included (0 customers), so once half had failed no failure could be "demand" | The median of the businesses still trading that month |
+| 11 | Payback from a cheque | Cash back above the founder's stake counted as payback even when an investor's money put it there | Payback needs cash back at founder cash plus all funding received |
+| 12 | Unit economics CAC | Ignored a direct `cac` assumption and the payment fee | Uses the same CAC and fees as the simulation |
+| 13 | Run count | 0 runs returned undefined percentiles; a huge count froze the worker | A whole number from 1 to 50,000, else a clear error |
+
+Effect on the two fixtures (3,000 runs, seed 7): survival unchanged (kitchen 72.4%, D2C 84.9%), class unchanged (Unproven: no experiments yet); failure causes now show some "demand" failures (kitchen 3%, D2C 1%) instead of 100% "cash". The fixtures have no later funding rounds, so loophole 1 does not touch them; it changes models with planned rounds and the legacy layer's 30% month-0 tranche under the "funding late" shock.

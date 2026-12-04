@@ -44,6 +44,10 @@ export const Assumption = z
     prior: z.object({ alpha: z.number().positive(), beta: z.number().positive() }).optional(),
   })
   .refine((a) => a.low <= a.likely && a.likely <= a.high, { message: 'low must be <= likely and likely <= high' })
+  // every business quantity here (prices, costs, rates, market sizes) is zero or more; a negative cost would print money
+  .refine((a) => a.low >= 0, { message: 'values cannot be negative' })
+  .refine((a) => a.unit !== '%' || a.high <= 100, { message: 'a percentage cannot exceed 100' })
+  .refine((a) => a.unit !== 'rate' || a.high <= 1, { message: 'a rate is a fraction and cannot exceed 1' })
 
 const Competitor = z.object({ name: z.string(), price: z.number().positive().optional(), weakness: z.string().optional(), source: Source.optional() })
 

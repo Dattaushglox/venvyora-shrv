@@ -66,20 +66,30 @@ export function posteriors(model) {
 /** The remaining width of an assumption's distribution as a share of where it started (1 = nothing learned). */
 export const remainingWidth = (posts, key) => (posts[key] ? Math.min(1, posts[key].widthNow / posts[key].widthStart) : 1)
 
-/** Evidence Score = 100 x sum of w x (1 - widthNow / widthStart), w = the assumption's share of total tornado swing. */
+/**
+ * Importance weights for the tornado rows: share of total survival swing. When survival does not move at all (every pin gives
+ * 0% or 100%), share of total month-24 cash swing instead, so the score still says which tests count. Without this fallback a
+ * very safe or very doomed model scored 0 forever, whatever the founder tested.
+ */
+export function importance(tornado) {
+  const by = (f) => { const total = tornado.reduce((s, t) => s + (f(t) || 0), 0); return total > 0 ? tornado.map((t) => (f(t) || 0) / total) : null }
+  return by((t) => t.swing) ?? by((t) => t.cashSwing) ?? tornado.map(() => 0)
+}
+
+/** Evidence Score = 100 x sum of w x (1 - widthNow / widthStart), w = the assumption's importance (see importance()). */
 export function evidenceScore(model, tornado) {
   const posts = posteriors(model)
-  const total = tornado.reduce((s, t) => s + t.swing, 0)
-  if (!(total > 0)) return 0
-  const sum = tornado.reduce((s, t) => s + (t.swing / total) * (1 - remainingWidth(posts, t.key)), 0)
+  const w = importance(tornado)
+  const sum = tornado.reduce((s, t, i) => s + w[i] * (1 - remainingWidth(posts, t.key)), 0)
   return clamp(100 * sum, 0, 100)
 }
 
-/** What to test next: tornado swing x remaining width, largest first. */
+/** What to test next: importance x remaining width, largest first. */
 export function testNext(model, tornado) {
   const posts = posteriors(model)
+  const w = importance(tornado)
   return tornado
-    .map((t) => ({ key: t.key, label: t.label, swing: t.swing, remainingWidth: remainingWidth(posts, t.key), score: t.swing * remainingWidth(posts, t.key) }))
+    .map((t, i) => ({ key: t.key, label: t.label, swing: t.swing, weight: w[i], remainingWidth: remainingWidth(posts, t.key), score: w[i] * remainingWidth(posts, t.key) }))
     .sort((a, b) => b.score - a.score)
 }
 
