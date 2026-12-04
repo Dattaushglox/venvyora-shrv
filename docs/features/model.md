@@ -30,7 +30,7 @@ The four council agents run in parallel. `council` and `committee` are routes in
 - `POST /council` returns `{ data: { council, competitors, cards[], agents[], complete } }`. `council` follows the v2 BusinessModel block: `executioner {riskiestAssumption, killTest, killLine}`, `customer {profiles[{id, weight, job, alternative, trigger}]}`, `positioning {realAlternative}`, `pricing {penetration, value, premium, attacks}`, plus `status` per agent (`ok | skipped`). Each also carries `verdict` and `finding` for its card. `competitors` is `[{name, price, weakness, source:'ai_guess', confirm:true}]`.
 - `POST /panel` returns `{ status:'ok', seats, valid, low, optimal, high, trialShare, buyRate, demandMultipliers[], byProfile[], quotes[5], label }` or `{ status:'skipped', note }`.
 - `POST /experiments` returns `{ targets[], experiments[{assumption, test, durationDays, costInr, passIf}] }`. **Code** ranks the targets (tornado share × how wide the range still is); the AI only writes the tests.
-- `POST /decide` and `POST /predict` return the prediction report described above (`/predict` wraps it as `{ report, notes }`).
+- `POST /decide` and `POST /predict` return the prediction report described above (`/predict` returns `{ report, council, competitors, cards, panel, committee, notes }`, so a screen gets the agents' outputs as well as the decision).
 - `POST /committee` returns `{ verdict: Invest|Test first|Pass, model_verdict, max_verdict, capped, memo, receipts[], disagreements[], riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions[], judge, sameFamilyAsCouncil, notes }`.
 - `POST /build` returns `{ name, oneLiner, unit, assumptions[{key, low, likely, high, source, note, ref?, flag?}], missing[], competitors[], caveats[] }`.
 
@@ -95,6 +95,17 @@ The client's Evidence Score (0 to 100) is used only as an input to the `inputs` 
 
 ## Calibration choices (ours, to be stated on screen)
 Panel discount 0.5 (0.3 for B2B SaaS, with 12 seats instead of 20), the 75% valid-answer floor, the 0.2× to 5× spending check, and the demand-multiplier rule (a buyer is fully willing up to their "expensive" price and falls to none at "too expensive").
+
+## Frontend wiring (done locally, not pushed)
+
+| Screen | Calls | What it does |
+|---|---|---|
+| AI Council (`features/council`) | `POST /api/model/decide` on load and when the model changes (debounced); `POST /api/model/predict` on **Convene with AI** | Shows the **Final decision** report (decision, who voted what, the prediction, the seven-mistake audit, confidence). Without an AI key the decision still appears, from the simulation and code checks. Convening fills the four analyst cards and the committee from the agents; a skipped agent keeps the screen's own figure-based card. The Pricing Adversary's prices are proposals: the screen already runs each one through the simulation. The committee verdict is capped by the server, then by the screen with the engine's verdict. |
+| New idea (`features/idea`) | `POST /api/model/build` | Drafts the assumption sheet. Benchmark bands are enforced by the server; `benchmark` sources keep their tag, the rest become `AI guess`. With no key it falls back to the closest sample, as before. |
+
+The calls and the mapping live in `client/src/features/model-api/` (`api.js`, pure `adapters.js` with tests: `npm --prefix client run test:model-api`). The folder has no `index.js`, so the feature registry ignores it. `lib/` was not touched.
+
+**Not wired:** the Customer panel screen (the server's panel is skipped until the audience profiles are sourced, so the sample persona library stays), the investor report, the Validate screen's experiment ideas (`/experiments`), and `/confidence` (its content is inside the decision report). **Not seen in a browser:** the build passes and the flow was run end to end against a mock AI server (server, adapters and the real client engine), but the new Council UI has not been looked at on screen.
 
 ## Open items
 
