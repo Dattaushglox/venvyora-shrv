@@ -1,0 +1,121 @@
+{
+  "template": "kitchen",
+  "name": "Millet bowl cloud kitchen",
+  "note": "SAMPLE figures copied from client/src/lib/sim/templates.js. They describe one illustrative business, not the founder idea, and the fallback tags every one as \"sample\". Used only when the AI cannot build a model.",
+  "unit": "order",
+  "assumptions": [
+    {
+      "key": "price",
+      "label": "Price",
+      "unit": "₹",
+      "better": "high",
+      "low": 199,
+      "likely": 229,
+      "high": 269
+    },
+    {
+      "key": "unitCost",
+      "label": "Cost per unit",
+      "unit": "₹",
+      "better": "low",
+      "low": 95,
+      "likely": 110,
+      "high": 130
+    },
+    {
+      "key": "platformFee",
+      "label": "Platform and payment fees",
+      "unit": "%",
+      "better": "low",
+      "low": 0.15,
+      "likely": 0.2,
+      "high": 0.25
+    },
+    {
+      "key": "ordersPerCustomer",
+      "label": "Purchases per customer",
+      "unit": "×",
+      "better": "high",
+      "low": 2,
+      "likely": 3.2,
+      "high": 5
+    },
+    {
+      "key": "cac",
+      "label": "Cost to win a customer",
+      "unit": "₹",
+      "better": "low",
+      "low": 120,
+      "likely": 220,
+      "high": 400
+    },
+    {
+      "key": "churn",
+      "label": "Customers lost each month",
+      "unit": "%",
+      "better": "low",
+      "low": 0.12,
+      "likely": 0.18,
+      "high": 0.28
+    },
+    {
+      "key": "referral",
+      "label": "Word of mouth",
+      "unit": "%",
+      "better": "high",
+      "low": 0.04,
+      "likely": 0.08,
+      "high": 0.12
+    },
+    {
+      "key": "marketSize",
+      "label": "Reachable customers",
+      "unit": "#",
+      "better": "high",
+      "low": 15000,
+      "likely": 30000,
+      "high": 60000
+    },
+    {
+      "key": "capacity",
+      "label": "Capacity",
+      "unit": "#",
+      "better": "high",
+      "low": 4500,
+      "likely": 6000,
+      "high": 7500
+    },
+    {
+      "key": "fixedCosts",
+      "label": "Fixed costs",
+      "unit": "₹",
+      "better": "low",
+      "low": 160000,
+      "likely": 190000,
+      "high": 230000
+    },
+    {
+      "key": "startupCost",
+      "label": "Launch cost",
+      "unit": "₹",
+      "better": "low",
+      "low": 600000,
+      "likely": 800000,
+      "high": 1100000
+    }
+  ],
+  "competitors": [
+    {
+      "name": "EatFit",
+      "note": "Healthy bowls on every aggregator; strong brand, higher price."
+    },
+    {
+      "name": "Local tiffin services",
+      "note": "Cheaper home-style meals, weak on delivery speed."
+    },
+    {
+      "name": "Freshmenu",
+      "note": "Rotating menu, mostly non-millet."
+    }
+  ]
+}

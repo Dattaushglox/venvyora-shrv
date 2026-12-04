@@ -1,0 +1,121 @@
+{
+  "template": "saas",
+  "name": "Clinic scheduling SaaS",
+  "note": "SAMPLE figures copied from client/src/lib/sim/templates.js. They describe one illustrative business, not the founder idea, and the fallback tags every one as \"sample\". Used only when the AI cannot build a model.",
+  "unit": "subscriber",
+  "assumptions": [
+    {
+      "key": "price",
+      "label": "Price",
+      "unit": "₹",
+      "better": "high",
+      "low": 1499,
+      "likely": 1999,
+      "high": 2999
+    },
+    {
+      "key": "unitCost",
+      "label": "Cost per unit",
+      "unit": "₹",
+      "better": "low",
+      "low": 250,
+      "likely": 350,
+      "high": 500
+    },
+    {
+      "key": "platformFee",
+      "label": "Platform and payment fees",
+      "unit": "%",
+      "better": "low",
+      "low": 0.02,
+      "likely": 0.02,
+      "high": 0.03
+    },
+    {
+      "key": "ordersPerCustomer",
+      "label": "Purchases per customer",
+      "unit": "×",
+      "better": "high",
+      "low": 1,
+      "likely": 1,
+      "high": 1
+    },
+    {
+      "key": "cac",
+      "label": "Cost to win a customer",
+      "unit": "₹",
+      "better": "low",
+      "low": 4000,
+      "likely": 6000,
+      "high": 10000
+    },
+    {
+      "key": "churn",
+      "label": "Customers lost each month",
+      "unit": "%",
+      "better": "low",
+      "low": 0.02,
+      "likely": 0.035,
+      "high": 0.06
+    },
+    {
+      "key": "referral",
+      "label": "Word of mouth",
+      "unit": "%",
+      "better": "high",
+      "low": 0.005,
+      "likely": 0.01,
+      "high": 0.02
+    },
+    {
+      "key": "marketSize",
+      "label": "Reachable customers",
+      "unit": "#",
+      "better": "high",
+      "low": 3000,
+      "likely": 6000,
+      "high": 12000
+    },
+    {
+      "key": "capacity",
+      "label": "Capacity",
+      "unit": "#",
+      "better": "high",
+      "low": 2000,
+      "likely": 3000,
+      "high": 4000
+    },
+    {
+      "key": "fixedCosts",
+      "label": "Fixed costs",
+      "unit": "₹",
+      "better": "low",
+      "low": 350000,
+      "likely": 420000,
+      "high": 500000
+    },
+    {
+      "key": "startupCost",
+      "label": "Launch cost",
+      "unit": "₹",
+      "better": "low",
+      "low": 200000,
+      "likely": 300000,
+      "high": 400000
+    }
+  ],
+  "competitors": [
+    {
+      "name": "Practo Ray",
+      "note": "Full practice software, heavier and pricier."
+    },
+    {
+      "name": "Paper diary + WhatsApp",
+      "note": "What most small clinics really use — free."
+    },
+    {
+      "name": "Generic booking tools",
+      "note": "Not built for Indian clinic workflows."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Model agents (v2 plan, stream B): `/api/model`
 
-**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` (61, with a fake model)
+**Branch:** `feat/model` (merged from `integrator`) · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` (72, with a fake model; no key needed)
 **Status:** server built to `docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`. Not yet run against a real AI key. Screens not yet connected.
 
 An "agent" here is a **role**: a fixed system prompt (in `agents.js`, readable at `GET /api/model/meta`), a slice of data it may see, a Zod schema for its answer and a normaliser that rebuilds the answer in code. No tools, no memory, no loops, no agent calling another. One call in, one checked answer out; a wrong shape gets one retry with the problem spelled out, then the agent is **skipped with a visible note**.
@@ -32,7 +32,23 @@ The four council agents run in parallel. `council` and `committee` are routes in
 - `POST /committee` returns `{ verdict: Invest|Test first|Pass, model_verdict, max_verdict, capped, memo, receipts[], disagreements[], riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions[], judge, sameFamilyAsCouncil, notes }`.
 - `POST /build` returns `{ name, oneLiner, unit, assumptions[{key, low, likely, high, source, note, ref?, flag?}], missing[], competitors[], caveats[] }`.
 
-Errors: 400 bad request · 404 unknown route · 429 over 30 a minute · 502 AI unavailable or unusable (plain message, no provider detail).
+Errors: 400 bad request · 404 unknown route · 429 over 30 a minute. An AI that is missing or unusable is **not** an error: see below.
+
+## Without AI: fallbacks (`fallbacks.js`)
+
+Every AI route works with no API key. If the AI is missing, fails or gives nothing usable, the route still answers **200 in the same shape**, with `data.status: "fallback"` and a `data.note` saying why ("No AI key is set…" or "The AI did not give a usable answer…"). Successful AI answers carry `data.status: "ok"`. A bad request is still a 400; the fallback never hides one. Screens should show the note and an "AI not used" tag when `status` is `fallback`.
+
+| Route | Fallback | Where the numbers come from |
+|---|---|---|
+| `/build` | The template's sample model (`defaults/<template>.json`, copied from `client/src/lib/sim/templates.js`) | Every value tagged `sample`, except the founder's price (`your_input`) and keys with a strict benchmark band (clamped, tagged `benchmark`, with `ref`). Adds a caveat if the founder's price is more than 2× away from the sample's |
+| `/council` | Built from the figures. Each agent's status is `fallback` or `skipped` | Executioner: the top tornado driver that has not been tested, the kill test from the experiment library, and a kill line at the bad end of the founder's own range. Positioning: the sheet's competitors with `price: null`. Pricing: −15%, current and +20% of the founder's price (`source: "rule"`, the same steps as Strategies). The Customer Microscope is always `skipped`: no figure says who buys |
+| `/experiments` | The experiment library (`defaults/experiments.json`) for the code-ranked targets | Library cost and duration, unchanged (some take longer than 7 days). `source: "library"` |
+| `/committee` | A memo written by rules from the context | Verdict = the engine's ceiling, but never `Invest`: `Test first` at most, `Pass` for Fragile, because no judge checked the receipts. Receipts quote only `results.*` fields that were sent. `judge: null`, `model_verdict: null`, `flattering_number` may be `null` |
+| `/panel` | Already returns `status: "skipped"` with a reason | n/a |
+
+Shape differences from the AI answer, all because the AI is what would supply them:
+- council: `customer` is missing; `positioning.realAlternative` and each competitor's `price` are `null`; `pricing.attacks` is `[]`.
+- committee: `judge`, `model_verdict` and possibly `flattering_number` are `null`.
 
 ## Confidence report (instead of a score)
 
