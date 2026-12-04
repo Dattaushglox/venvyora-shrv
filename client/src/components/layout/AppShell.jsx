@@ -1,18 +1,11 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
-import { Bell, Inbox, Menu, Search, RefreshCw, Clock } from 'lucide-react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Bell, Inbox, Menu, Plus, RefreshCw, Lightbulb, ChevronDown } from 'lucide-react'
 import Sidebar from './Sidebar.jsx'
 import { titleFor } from '../../features/registry.js'
 import { Circle } from '../ui/index.jsx'
 import { useAuth } from '../../lib/auth.jsx'
-
-/** NSE cash market: Mon–Fri, 09:15–15:30 IST. Real logic, no fake ticker. */
-function market(now) {
-  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }))
-  const d = ist.getDay(), m = ist.getHours() * 60 + ist.getMinutes()
-  const open = d > 0 && d < 6 && m >= 555 && m < 930
-  return { open, time: ist.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }
-}
+import { useVenture, pct } from '../../lib/venture.jsx'
 
 function Pill({ children, className = '' }) {
   return <div className={'flex h-12 items-center gap-2.5 rounded-full bg-sheet pl-1.5 pr-4 shadow-[0_0_0_1px_var(--color-rule)] ' + className}>{children}</div>
@@ -20,13 +13,10 @@ function Pill({ children, className = '' }) {
 
 export default function AppShell() {
   const [open, setOpen] = useState(false)
-  const [now, setNow] = useState(new Date())
   const { pathname } = useLocation()
   const { demo } = useAuth()
   const title = titleFor(pathname) || 'Venvyora'
-  const mk = market(now)
-
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
+  const { ventures, venture, results, setActive } = useVenture()
   useEffect(() => { document.title = `${title} · Venvyora` }, [title])
 
   return (
@@ -47,20 +37,27 @@ export default function AppShell() {
                 <span className="text-ink-3">{demo ? 'data in this browser' : 'connected'}</span>
               </span>
             </Pill>
-            <Pill className="hidden md:flex">
-              <Clock size={16} className="ml-2 text-ink-2" />
-              <span className="num text-[13px]">{mk.time}</span>
-              <span className="h-5 w-px bg-rule" />
-              <span className="flex items-center gap-1.5 text-[13px]">
-                <i className={'size-1.5 rounded-full ' + (mk.open ? 'bg-up' : 'bg-ink-3')} />
-                NSE {mk.open ? 'open' : 'closed'}
-              </span>
-            </Pill>
-            <Pill className="hidden w-[260px] sm:flex">
-              <Circle ink size={36}><Search size={15} /></Circle>
-              <input placeholder="Search transactions…" className="w-full bg-transparent text-[13px] outline-none placeholder:text-ink-3" />
-              <kbd className="num hidden rounded-md bg-wash px-1.5 py-0.5 text-[11px] text-ink-3 2xl:block">⌘K</kbd>
-            </Pill>
+            {venture && (
+              <Pill className="relative hidden md:flex">
+                <Circle ink size={36}><Lightbulb size={15} /></Circle>
+                <span className="text-[13px] leading-tight">
+                  <span className="block max-w-[180px] truncate">{venture.name}</span>
+                  <span className="text-ink-3">{results ? `${pct(results.mc.survival)} survive · ${results.evidence}% evidence` : 'simulating…'}</span>
+                </span>
+                {ventures.length > 1 && <ChevronDown size={15} className="text-ink-3" />}
+                {ventures.length > 1 && (
+                  <select value={venture.id} onChange={(e) => setActive(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Switch idea">
+                    {ventures.map((v) => <option key={v.id} value={v.id}>{v.name}{v.sample ? ' (sample)' : ''}</option>)}
+                  </select>
+                )}
+              </Pill>
+            )}
+            <Link to="/app/new" className="hidden sm:block">
+              <Pill className="pr-5 transition hover:shadow-[0_0_0_1px_var(--color-ink-3)]">
+                <Circle ink size={36}><Plus size={16} /></Circle>
+                <span className="text-[13px]">New idea</span>
+              </Pill>
+            </Link>
             <button className="relative" aria-label="Notifications">
               <Circle size={48}><Bell size={17} strokeWidth={1.7} /></Circle>
               <span className="absolute right-3 top-3 size-2 rounded-full bg-down ring-2 ring-sheet" />

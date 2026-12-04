@@ -1,9 +1,12 @@
 # ✦ Venvyora — Team Midnight Syntax
 
-A personal-finance app built as our FinTech / Business Innovation hackathon base. It reads bank statements,
-puts every rupee in a category, flags suspicious transactions with a plain reason, scans receipts, answers
-questions from the user's real data and exports a PDF report. Everything that doesn't depend on the problem
-statement is built and tested; on PS day we only add PS-specific features.
+**AI-powered startup validation and market simulation** (FinTech & Business Innovation track, PS3).
+A founder describes an idea; the AI drafts an assumption sheet where every number is a range with a source;
+a deterministic engine runs 2,000 simulated futures over 36 months; the app shows survival, break-even,
+best / realistic / worst cases, what kills the business, shocks, capacity bottlenecks and the best price × marketing plan;
+cheap experiments turn guesses into facts and raise the **Evidence Score**. Web app first; Electron and mobile later if time allows.
+
+**Rule:** the AI drafts, researches and explains. It never produces a number that skips the assumption sheet.
 
 | Doc | What's in it |
 |---|---|
@@ -36,16 +39,26 @@ Check what's connected at **Settings → System status** in the app.
 
 | Screen | Route | What it does | Without keys |
 |---|---|---|---|
-| Landing | `/` | Dark editorial page: hero with a live mini-app, scroll story, feature bento, build facts, closing CTA | ✅ |
-| Login | `/login` | Username + password, sign in / create account, live greeting, password blur, strength meter, caps-lock warning | ✅ demo accounts |
-| Overview | `/app` | Dashboard from the reference design: scheduled payments, cash flow, AI analyst card, statements, accounts | ✅ (partly sample data) |
-| Import | `/app/import` | CSV → parse → categorise → AI fixes unclear rows → anomaly check → save, shown live step by step | ✅ (AI step skipped) |
-| Transactions | `/app/transactions` | Filters, search, flag reasons, "unsure" tags, CSV export | ✅ |
-| Scan receipt | `/app/scan` | Photo → vendor, date, GSTIN, tax, line items → edit → save | needs `GEMINI_API_KEY` |
-| Assistant | `/app/assistant` | Streaming chat that answers from the imported figures | needs one LLM key |
-| Reports | `/app/reports` | A4 report + **Download PDF** (print → Save as PDF); optional AI-written summary | ✅ |
-| System status | `/app/settings` | Live check of frontend, API, DB, LLMs, ML, data + test prompt | — |
+| Landing | `/` | "Test the idea, *before the money.*" Live mini-app, scroll story (Describe → Source → Stress → Validate), feature bento | ✅ |
+| Login | `/login` | Username + password; the left panel streams simulated futures | ✅ demo accounts |
+| Overview | `/app` | Survival %, cash fan chart, three futures, Evidence Score + what to test next, break-even, bottleneck, what kills you | ✅ |
+| New idea | `/app/new` | Describe the idea → AI drafts every assumption as a range (falls back to the closest sample) · or open a sample startup | ✅ (sample fallback) |
+| Assumptions | `/app/assumptions` | Editable low / likely / high, source (You · AI guess · Benchmark · Tested · Sample), how much each drives the outcome | ✅ |
+| Simulator | `/app/simulate` | Price, marketing and capital sliders; stress lab (5 shocks); cash range, survival curve, three futures; decision map; recommendations | ✅ |
+| What kills you | `/app/risks` | Tornado (sensitivity), shocks one at a time, capacity bottlenecks, AI pre-mortem | ✅ (pre-mortem from figures) |
+| Validation | `/app/validate` | Riskiest × least-proven assumptions → cheap experiments → record result → range narrows, survival and Evidence Score update | ✅ |
+| Advisor | `/app/assistant` | Streaming chat grounded in the idea + simulation; "grill me like an investor" | needs one LLM key |
+| Investor report | `/app/reports` | One-page A4 memo + **Download PDF**; optional AI-written summary | ✅ |
+| System status | `/app/settings` | Live check of frontend, API, DB, LLMs, ML | — |
 | Design system | `/app/design` | Live token and component reference | ✅ |
+
+Finance-tracker screens from the base build (Import, Transactions, Scan receipt) are switched off with `disabled: true`
+in their `index.js`; delete the line to bring one back.
+
+**Engine** (`client/src/lib/sim/`): `engine.js` (monthly model, Monte Carlo, scenarios, sensitivity, decision map, Evidence Score),
+`templates.js` (assumption catalogue, 3 sample startups, experiment library), `explain.js` (plain-language verdicts),
+`context.js` (the JSON every AI call is grounded in). State lives in `client/src/lib/venture.jsx` (`useVenture()`).
+The Python engine will implement the same contract — see [`docs/features/engine.md`](docs/features/engine.md).
 
 **Backend**
 

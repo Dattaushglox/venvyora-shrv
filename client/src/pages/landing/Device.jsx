@@ -2,24 +2,25 @@ import { useEffect, useState } from 'react'
 
 /*
  * A miniature of the real product, told in four chapters:
- *   0 import  → statement rows arrive
- *   1 sort    → every row gets a category + confidence
- *   2 flag    → the one that doesn't fit is highlighted
- *   3 explain → the assistant answers in plain words
+ *   0 describe → the idea becomes an assumption sheet, every number a range
+ *   1 source   → each assumption shows where it came from and how much it matters
+ *   2 stress   → the riskiest untested guess is highlighted
+ *   3 explain  → the advisor says what to test first
  * `auto` cycles the chapters (hero); otherwise the scroll story drives `chapter`.
  */
 const ROWS = [
-  { m: 'Razorpay payout', d: '02 Dec', a: 48250, c: 'Revenue', p: 0.98 },
-  { m: 'AWS India', d: '02 Dec', a: -8420, c: 'Cloud', p: 0.97 },
-  { m: 'Swiggy', d: '01 Dec', a: -2310, c: 'Food', p: 0.94 },
-  { m: 'Transfer · 0xA3F…91', d: '29 Nov', a: -99000, c: 'Transfer', p: 0.41, flag: true },
-  { m: 'Figma', d: '28 Nov', a: -1650, c: 'Software', p: 0.99 },
+  { m: 'Price per bowl', d: '₹199 – ₹269', a: '₹229', c: 'You', p: 0.22 },
+  { m: 'Cost to win a customer', d: '₹120 – ₹400', a: '₹220', c: 'AI guess', p: 0.15, flag: true },
+  { m: 'Orders per customer', d: '2 – 5 a month', a: '3.2×', c: 'AI guess', p: 0.12 },
+  { m: 'Customers lost monthly', d: '12% – 28%', a: '18%', c: 'AI guess', p: 0.1 },
+  { m: 'Kitchen capacity', d: '4,500 – 7,500 a month', a: '6,000', c: 'You', p: 0.08 },
 ]
 const ANSWER =
-  'You spent ₹1,11,380 since 28 Nov. One transfer of ₹99,000 went to a wallet you have never paid before, at 02:14 — that is 11× your usual transfer. I have held it for review.'
+  'Your plan is 29% evidence and 71% guesswork. The guess that matters most is the cost to win a customer, ₹220. Run a ₹5,000 ad test this week: it costs less than two days of rent and turns that guess into a fact.'
+const SURVIVAL = ['—', '69%', '51%', '69%']
+const SUB = ['drafting assumptions…', '2,000 simulated futures', 'with a competitor price cut', '29% evidence · 71% guesswork']
 
-const inr = (n) => (n < 0 ? '−' : '+') + '₹' + Math.abs(n).toLocaleString('en-IN')
-const LABEL = ['Importing statement', 'Sorting 128 rows', '1 transfer needs review', 'Answer ready']
+const LABEL = ['Reading the idea', 'Ranges and sources', 'Riskiest guess found', 'Advice ready']
 
 function useTyped(text, on) {
   const [n, setN] = useState(0)
@@ -46,10 +47,10 @@ export default function Device({ chapter: controlled = 0, auto = false }) {
   const visibleRows = chapter === 0 ? 3 : ROWS.length
 
   return (
-    <div className="vy-dev" data-chapter={chapter} aria-label="Preview of the Venvyora app" role="img">
+    <div className="vy-dev" data-chapter={chapter} aria-label="Preview of the Venvyora app testing a cloud kitchen idea" role="img">
       <div className="vy-dev__top">
         <span className="vy-dev__acct">
-          <i />HDFC Savings ··4417
+          <i />Millet bowl kitchen · Chennai
         </span>
         <span className={'vy-dev__state s' + chapter}>
           <b />{LABEL[chapter]}
@@ -57,9 +58,9 @@ export default function Device({ chapter: controlled = 0, auto = false }) {
       </div>
 
       <div className="vy-dev__bal">
-        <span>Balance</span>
-        <strong className="num">₹8,42,300</strong>
-        <em className="num">+12.4% this month</em>
+        <span>Survives three years</span>
+        <strong className="num">{SURVIVAL[chapter]}</strong>
+        <em className={'num' + (chapter === 2 ? ' is-down' : '')}>{SUB[chapter]}</em>
       </div>
 
       <div className="vy-dev__progress"><i style={{ transform: `scaleX(${chapter === 0 ? 0.62 : 1})` }} /></div>
@@ -70,19 +71,19 @@ export default function Device({ chapter: controlled = 0, auto = false }) {
             <span className="vy-dev__av">{r.m[0]}</span>
             <span className="vy-dev__m">
               {r.m}
-              <small>{r.d}</small>
+              <small className="num">{r.d}</small>
             </span>
             <span className={'vy-dev__cat' + (chapter >= 1 ? ' on' : '')}>
               {r.c}
               <small className="num">{Math.round(r.p * 100)}%</small>
             </span>
-            <span className={'vy-dev__amt num' + (r.a > 0 ? ' up' : '')}>{inr(r.a)}</span>
+            <span className="vy-dev__amt num">{r.a}</span>
           </li>
         ))}
       </ul>
 
       <div className={'vy-dev__ai' + (chapter === 3 ? ' on' : '')}>
-        <span className="vy-dev__ask">Where did my money go this week?</span>
+        <span className="vy-dev__ask">What should I test first?</span>
         <p>{typed}<i className="vy-caret" /></p>
       </div>
     </div>

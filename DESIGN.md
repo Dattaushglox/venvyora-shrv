@@ -64,32 +64,28 @@ The fonts are bundled with the app, so nothing loads from Google Fonts. Serif it
 ## Screens
 
 **Landing `/`** (`pages/landing/`). Nav that blurs on scroll → hero → scroll story → bento → build facts → closing CTA → footer.
-- Hero: "Money," in Geist, then "*understood.*" in serif. The right side is `Device.jsx`, a live mini-app that cycles Import → Sort → Flag → Explain.
+- Hero: "Test the idea," in Geist, then "*before the money.*" in serif. The right side is `Device.jsx`, a live mini-app of a sample cloud kitchen that cycles Describe → Source → Stress → Explain.
 - Scroll story: four steps; the same device sticks beside them and changes as each step reaches the middle of the screen.
-- Bento: six tiles, each with a small diagram from `Diagrams.jsx`.
-- To adapt it: change the headline, `STEPS`, `TILES` and the device rows. Keep the structure.
+- Bento: six tiles with diagrams from `Diagrams.jsx` (assumption sheet, fan chart, tornado, stress lab, Evidence Score, AI router).
+- Build facts: 2,000 futures · 36 months · 6 AI providers · 0 numbers the AI makes up.
 
 **Login `/login`**. A split screen.
-- Left (Stage): a greeting for the time of day, which adds the user's name in serif as they type it. A live ledger adds a row every 2.6 s, and its balance blurs while the password field is focused.
+- Left (Stage): a greeting for the time of day, which adds the user's name in serif as they type it. A feed of simulated futures adds a row every 2.6 s (green = break-even, red = cash out); it blurs while the password field is focused.
 - Right (Desk): a sliding Sign in / Create account tab, an `@` username field, password show/hide, a caps-lock warning, a strength meter, an error message that shakes, and a green success state.
-- Usernames are stored in Supabase as `<username>@users.venvyora.app`.
 
-**App shell**. One rounded frame on the canvas. A 212 px sidebar (logo, WORKSPACE, SYSTEM, avatar + sign out; the active item is a black pill), built automatically from `client/src/features/*/index.js` (`section`, `order`, `label`, `icon`). The top bar has a 40 px title, then pills for the data source, the IST clock with real NSE open/closed, search, the bell and the inbox.
+**App shell**. One rounded frame on the canvas. A 212 px sidebar built from `client/src/features/*/index.js`. The top bar has a 40 px title, then pills for the data source, the current idea (survival % · evidence %, click to switch ideas), **New idea**, the bell and the inbox.
 
-**Overview `/app`** (`features/overview`), mapped from the reference:
-- the Gantt chart → scheduled payments this week
-- Ongoing projects → Cash flow
-- the dark File preview card → AI analyst (the hero card, showing the real top flag)
-- All files → Statements
-- the Team panel → Accounts (black silk panel, limit bars, cash-runway bars)
+**Overview `/app`**: the ink hero card is the survival probability with a dark fan chart. Beside it: three futures and the Evidence Score with the next three experiments. Below: four stat cards (break-even, runs out in year one, capacity bottleneck, revenue at month 12), the tornado and the idea with competitors.
 
-**Import**: a drop zone, then five steps that fill in live with the engine and time, then the results: in / out / saved, a category bar, and flags sorted largest first, each with its reason.
+**Assumptions**: one table, sorted by impact. Low / likely / high inputs keep low ≤ likely ≤ high. Source badges: You (grey), AI guess (amber), Benchmark (grey), Tested (green), Sample (amber). Editing an AI guess makes it yours; only an experiment makes it Tested.
 
-**Scan receipt**: the photo with a scanning sweep, an editable form, line items, and a check that the items add up to the subtotal.
+**Simulator**: decisions (sliders) and the stress lab on the left; the ink card is survival; charts switch between cash range, survival and three futures; the decision map is a heatmap (green = survives, amber = coin flip, red = runs out) with the best cell ringed and the current plan dashed.
 
-**Assistant**: the header states the data source. Suggested questions change when data exists. A right rail shows exactly what the model sees: totals, categories, flags and the 25 latest transactions, never the full statement.
+**What kills you**: tornado (red = bad end, green = good end), shocks one at a time, bottleneck card, and the ink pre-mortem panel.
 
-**Reports**: an A4 sheet. The print CSS hides the app chrome, so Download PDF gives a clean multi-page PDF.
+**Validation**: the ink card is the Evidence Score. Experiments are cards with cost, days and a pass rule; recording a result shows survival and evidence before → after.
+
+**Investor report**: an A4 memo. The print CSS hides the app chrome, so Download PDF gives a clean PDF.
 
 ## Words
 

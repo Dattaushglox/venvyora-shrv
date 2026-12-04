@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ArrowUp, Square, Database, RotateCcw } from 'lucide-react'
 import { Card, Button, Badge, cx } from '@/components/ui/index.jsx'
 import Mark from '@/components/Mark.jsx'
 import { streamChat } from '@/lib/api.js'
-import { useTx } from '@/lib/store.jsx'
-import { llmContext, summarize, inr, dateLabel } from '@/lib/insights.js'
+import { useVenture, pct, lakh } from '@/lib/venture.jsx'
+import { aiContext } from '@/lib/sim/context.js'
 
-const GENERAL = ['Explain SIP vs lump sum simply', 'How much emergency fund should I keep?', 'What is a good savings rate in India?']
-const GROUNDED = ['Where did most of my money go?', 'Is anything in my statement suspicious?', 'How much did I spend on food each month?', 'Which subscriptions could I cut?']
+const ASK = [
+  'What is most likely to kill this business?',
+  'Grill me like a sceptical investor',
+  'Which experiment should I run first, and why?',
+  'How should I price this?',
+  'What would make you invest?',
+]
 
 // tiny markdown: **bold**, bullet lines, paragraphs — enough for chat answers
 function Rich({ text }) {
@@ -22,9 +26,8 @@ function Rich({ text }) {
 }
 
 export default function Assistant() {
-  const { tx } = useTx()
-  const ctx = useMemo(() => llmContext(tx), [tx])
-  const s = useMemo(() => summarize(tx), [tx])
+  const { venture, results } = useVenture()
+  const ctx = useMemo(() => (venture && results ? aiContext(venture, results) : null), [venture, results])
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,7 +63,7 @@ export default function Assistant() {
         <div className="flex items-center gap-3 border-b border-rule px-5 py-3.5">
           <span className={cx('flex items-center gap-2 text-[13px]', ctx ? 'text-ink' : 'text-ink-3')}>
             <Database size={15} />
-            {ctx ? <>Answering from <strong className="font-medium">{s.count} transactions</strong> · {dateLabel(s.from)} – {dateLabel(s.to)}</> : 'No statement imported — answers are general'}
+            {ctx ? <>Grounded in <strong className="font-medium">{venture.name}</strong> · {results.mc.runs.toLocaleString('en-IN')} simulated futures</> : 'No idea loaded — answers are general'}
           </span>
           {meta && <Badge tone="soft" className="ml-auto">{meta.provider} · {meta.model} · {meta.ms} ms</Badge>}
           {messages.length > 0 && <button onClick={() => { setMessages([]); setMeta(null) }} className={cx('text-ink-3 hover:text-ink', !meta && 'ml-auto')} aria-label="New chat"><RotateCcw size={15} /></button>}
@@ -71,10 +74,10 @@ export default function Assistant() {
             <div className="grid h-full place-items-center py-8 text-center">
               <div className="max-w-lg">
                 <span className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-ink text-white"><Mark size={18} /></span>
-                <h2 className="text-[26px] tracking-[-.035em]">{ctx ? 'Ask about your money.' : 'Ask anything about money.'}</h2>
-                <p className="mt-1.5 text-[14px] text-ink-3">{ctx ? 'Every number in the answer comes from your statement.' : <>For answers about your own spending, <Link to="/app/import" className="text-ink underline underline-offset-4">import a statement</Link> first.</>}</p>
+                <h2 className="text-[26px] tracking-[-.035em]">Pressure-test the idea.</h2>
+                <p className="mt-1.5 text-[14px] text-ink-3">The advisor reads your assumptions and the simulation. It explains the numbers — it never makes new ones.</p>
                 <div className="mt-6 flex flex-wrap justify-center gap-2">
-                  {(ctx ? GROUNDED : GENERAL).map((q) => (
+                  {ASK.map((q) => (
                     <button key={q} onClick={() => send(q)} className="rounded-full bg-sheet px-4 py-2 text-[13px] shadow-[inset_0_0_0_1px_var(--color-rule-2)] transition hover:shadow-[inset_0_0_0_1px_var(--color-ink-3)]">{q}</button>
                   ))}
                 </div>
@@ -97,7 +100,7 @@ export default function Assistant() {
           <textarea
             rows={1} value={input} onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-            placeholder={ctx ? 'Ask about your spending, a payee, a month…' : 'Ask a money question…'}
+            placeholder="Ask about pricing, risks, competitors, the next experiment…"
             className="max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-[14.5px] outline-none placeholder:text-ink-3"
           />
           {busy
@@ -108,15 +111,15 @@ export default function Assistant() {
 
       <aside className="hidden content-start gap-4 xl:grid">
         <Card>
-          <p className="text-[12px] uppercase tracking-[.08em] text-ink-3">What the assistant sees</p>
-          {s ? (
+          <p className="text-[12px] uppercase tracking-[.08em] text-ink-3">What the advisor sees</p>
+          {ctx ? (
             <dl className="mt-3 grid gap-2.5 text-[13.5px]">
-              {[['Money in', inr(s.inflow, { compact: true })], ['Money out', inr(s.outflow, { compact: true })], ['Top category', s.categories[0]?.name], ['Flagged', `${s.flagged.length} transactions`]].map(([l, v]) => (
-                <div key={l} className="flex justify-between"><dt className="text-ink-3">{l}</dt><dd className="num">{v}</dd></div>
+              {[['Survives 3 years', pct(results.mc.survival)], ['Break-even', results.mc.medianBreakEven ? `month ${results.mc.medianBreakEven}` : '36+ months'], ['Biggest driver', results.sens.rows[0]?.label], ['Evidence', `${results.evidence}%`], ['Capital', lakh(venture.levers.capital)]].map(([l, v]) => (
+                <div key={l} className="flex justify-between gap-3"><dt className="text-ink-3">{l}</dt><dd className="num text-right">{v}</dd></div>
               ))}
             </dl>
           ) : <p className="mt-2 text-[13.5px] text-ink-3">Nothing yet.</p>}
-          <p className="mt-4 border-t border-rule pt-3 text-[12px] leading-relaxed text-ink-3">Only totals, categories, flagged items and the 25 latest transactions are sent — never your full statement.</p>
+          <p className="mt-4 border-t border-rule pt-3 text-[12px] leading-relaxed text-ink-3">Sent with each question: the idea, the assumption sheet and summary results. Nothing else.</p>
         </Card>
       </aside>
     </div>

@@ -4,7 +4,7 @@ import { FileBarChart } from 'lucide-react'
 export default {
   id: 'reports',
   path: 'reports',
-  label: 'Reports',
+  label: 'Investor report',
   icon: FileBarChart,
   section: 'workspace',
   order: 70,

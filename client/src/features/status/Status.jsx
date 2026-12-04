@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw, Check, X, Minus, Loader2, ExternalLink, Zap } from 'lucide-react'
 import { Card, CardHead, Button, Badge, cx } from '@/components/ui/index.jsx'
 import { isDemo } from '@/lib/supabase.js'
-import { useTx } from '@/lib/store.jsx'
+import { useVenture } from '@/lib/venture.jsx'
 
 const BASE = import.meta.env.VITE_API_URL || ''
 const get = async (p) => {
@@ -34,7 +34,7 @@ const KEYS = [
 ]
 
 export default function Status() {
-  const { tx } = useTx()
+  const { ventures, results } = useVenture()
   const [s, setS] = useState({})
   const [test, setTest] = useState(null)
 
@@ -82,7 +82,7 @@ export default function Status() {
             fix="Add GROQ_API_KEY and GEMINI_API_KEY to server/.env and restart the server. Both have free tiers." />
           <Row state={s.ml} title="ML service (FastAPI, port 8000)" detail={s.ml === 'ok' ? 'Reachable' : 'Imports still work in the browser, with rules only'}
             fix="Run setup.bat once, then npm run dev — it starts the ML service too." />
-          <Row state={tx.length ? 'ok' : 'off'} title="Data" detail={tx.length ? `${tx.length} transactions in your account` : 'Nothing imported yet'} fix="Import → Use the sample statement." />
+          <Row state={results ? 'ok' : 'off'} title="Simulation engine" detail={results ? `In-browser engine · ${results.mc.runs.toLocaleString('en-IN')} runs · ${ventures.length} idea${ventures.length > 1 ? 's' : ''} saved in this browser` : 'Not running'} fix="Open New idea and pick a sample startup." />
         </ul>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-rule pt-4">
           <Button onClick={testAI} disabled={s.ai !== 'ok' || test?.state === 'wait'}>

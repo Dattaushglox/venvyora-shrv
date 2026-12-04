@@ -112,3 +112,4 @@
 .lg-link:hover { text-decoration-color: var(--color-ink); }
 .lg-switch { margin-top: 28px; font-size: 14px; color: var(--color-ink-2); }
 .lg-switch .lg-link { font-size: 14px; }
+.lg-ledger li .down { color: #e0857a; }

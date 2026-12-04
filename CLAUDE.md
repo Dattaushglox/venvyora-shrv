@@ -26,8 +26,10 @@ rename or "clean up" anything outside your folders.
 ## 2. Use what exists — don't rebuild it
 
 - UI components: `@/components/ui/index.jsx` (Card, InkCard, CardHead, Button, Circle, Badge, Input, Progress, Stat, Segmented, Avatars, Empty, PageHeader).
-- Data: `useTx()` from `@/lib/store.jsx`; any table via `api('/data/<table>')` from `@/lib/api.js`.
-- Figures and money: `inr()`, `summarize()` from `@/lib/insights.js`.
+- Venture + simulation: `useVenture()` from `@/lib/venture.jsx` → `{ venture, results, update }`. Engine in `@/lib/sim/` (`analyse`, `monteCarlo`, `scenarios`, `sensitivity`, `decisionMap`). Charts in `@/components/venture/charts.jsx`.
+- Data: any table via `api('/data/<table>')` from `@/lib/api.js`.
+- **The AI never produces a number that skips the assumption sheet.** Ground every AI call in `aiContext(venture, results)` from `@/lib/sim/context.js`.
+- Figures and money: `lakh()`, `pct()`, `fmtValue()` from `@/lib/venture.jsx`.
 - AI (server): `complete()`, `completeJSON()`, `stream()` from `server/src/lib/llm.js` — never call a provider SDK directly. Put prompts in your feature folder.
 - AI (client): `api('/ai/structured', …)`, `streamChat()`.
 - Auth (server): `requireAuth` / `optionalAuth` from `server/src/middleware/auth.js` → `req.user`, `req.db`.

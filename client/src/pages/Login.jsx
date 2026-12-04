@@ -21,10 +21,11 @@ function strength(pw) {
   return { score: s, label: ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][s] }
 }
 
-// the live ledger on the left panel — gentle, believable motion
+// the left panel: simulated futures arriving one by one — gentle, believable motion
 const FEED = [
-  ['Salary · Beau Roi', 62000], ['Swiggy', -386], ['Zerodha SIP', -5000], ['Uber', -214], ['Rent · Dec', -18000],
-  ['Razorpay payout', 12450], ['Airtel postpaid', -599], ['Amazon', -1299], ['Refund · Myntra', 899], ['BESCOM', -1890],
+  ['Future #1,204', 'break-even month 5'], ['Future #1,205', 'cash out, month 4'], ['Future #1,206', 'break-even month 7'],
+  ['Future #1,207', 'break-even month 6'], ['Future #1,208', 'capacity full, month 11'], ['Future #1,209', 'break-even month 4'],
+  ['Future #1,210', 'cash out, month 3'], ['Future #1,211', 'break-even month 6'], ['Future #1,212', 'break-even month 8'], ['Future #1,213', 'break-even month 5'],
 ]
 function useFeed() {
   const [rows, setRows] = useState(() => FEED.slice(0, 5).map((r, i) => ({ k: i, r })))
@@ -122,21 +123,21 @@ export default function Login() {
 
         <div className={'lg-ledger' + (pwFocus ? ' is-private' : '')}>
           <div className="lg-ledger__head">
-            <span>Balance</span>
-            <strong className="num">₹8,42,300</strong>
-            <small>{pwFocus ? 'Hidden while you type your password' : 'Sample account · live preview'}</small>
+            <span>Millet bowl kitchen · survives three years</span>
+            <strong className="num">69%</strong>
+            <small>{pwFocus ? 'Hidden while you type your password' : 'Sample idea · 2,000 simulated futures'}</small>
           </div>
           <ul>
             {feed.map(({ k, r: [m, a] }) => (
               <li key={k}>
-                <span>{m}</span>
-                <span className={'num' + (a > 0 ? ' up' : '')}>{a > 0 ? '+' : '−'}₹{Math.abs(a).toLocaleString('en-IN')}</span>
+                <span className="num">{m}</span>
+                <span className={a.startsWith('break') ? 'up' : a.startsWith('cash') ? 'down' : ''}>{a}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="lg-foot">Your data is stored with row-level security. Only your account can read it.</p>
+        <p className="lg-foot">Your ideas are stored with row-level security. Only your account can read them.</p>
       </aside>
 
       {/* ── right: the form ── */}
@@ -152,7 +153,7 @@ export default function Login() {
 
           <header className="lg-head">
             <h2>{mode === 'signin' ? 'Welcome back' : 'Start with a username'}</h2>
-            <p>{mode === 'signin' ? 'Sign in to see where your money went.' : 'No email needed for the demo. Pick a username and a password.'}</p>
+            <p>{mode === 'signin' ? 'Sign in to keep testing your ideas.' : 'No email needed for the demo. Pick a username and a password.'}</p>
           </header>
 
           <form ref={formRef} onSubmit={submit} noValidate className="lg-form">

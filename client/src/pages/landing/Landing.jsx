@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowUpRight } from 'lucide-react'
 import Mark from '../../components/Mark.jsx'
 import Device from './Device.jsx'
-import { SortViz, OutlierViz, ForecastViz, ScoreViz, RouterViz, PrivacyViz } from './Diagrams.jsx'
+import { SheetViz, FanViz, TornadoViz, EvidenceViz, StressViz, RouterViz } from './Diagrams.jsx'
 import { useAuth } from '../../lib/auth.jsx'
 import './landing.css'
 
@@ -24,19 +24,19 @@ function Lines({ lines }) {
 }
 
 const STEPS = [
-  { tag: 'Import', title: 'Drop in a statement.', body: 'A CSV from any Indian bank, or rows from your own app. Debit and credit columns are matched for you.' },
-  { tag: 'Sort', title: 'Every rupee gets a place.', body: 'Each transaction is given a category and a confidence. Anything under 60% is left for you to confirm, never guessed.' },
-  { tag: 'Flag', title: 'The odd one stands out.', body: 'A model learns what normal looks like for this account. A payment that does not fit is held for review, with the reason shown.' },
-  { tag: 'Explain', title: 'Ask, and get a straight answer.', body: 'The assistant reads your actual numbers before it replies. If it does not have the data, it says so.' },
+  { tag: 'Describe', title: 'Start with a paragraph.', body: 'Who it is for, what you sell, how. The AI drafts every number the business depends on — price, cost to win a customer, repeat rate, capacity — as a range, not a guess dressed up as a fact.' },
+  { tag: 'Source', title: 'Every number shows where it came from.', body: 'Your estimate, a benchmark, an AI guess or a tested fact. And beside each one: how much it actually moves the outcome.' },
+  { tag: 'Stress', title: 'Two thousand futures, then the bad ones.', body: 'A Monte Carlo engine runs the business month by month for three years. Switch on a price war, a supply shock or late funding and watch survival move.' },
+  { tag: 'Validate', title: 'Test the guess that matters most.', body: 'Cheap, real experiments for the riskiest assumptions. Enter the result, the range narrows, and your Evidence Score climbs.' },
 ]
 
 const TILES = [
-  { viz: SortViz, size: 'wide', title: 'Categories you can trust.', body: 'Every label comes with how sure it is. Low-confidence rows wait for you instead of polluting your reports.' },
-  { viz: OutlierViz, title: 'Unusual, explained.', body: 'Isolation-forest scoring flags payments that break the pattern, and says by how much.' },
-  { viz: ForecastViz, title: 'The next three months.', body: 'A forecast with an honest range, not a single confident line.' },
-  { viz: ScoreViz, title: 'A score you can argue with.', body: 'A 300–900 health score where every point is traced to a reason you can read.' },
-  { viz: PrivacyViz, title: 'Your rows. Only yours.', body: 'Row-level security in the database itself. Another account cannot read your data, even by mistake.' },
-  { viz: RouterViz, size: 'full', title: 'Answers that don’t go down.', body: 'Requests route across several AI providers. If one is slow or out, the next one answers, and the app tells you which.' },
+  { viz: SheetViz, size: 'wide', title: 'An assumption sheet you can argue with.', body: 'Every input is low / likely / high with a source. Nothing reaches the results without passing through it — the AI drafts, it never calculates.' },
+  { viz: FanViz, title: 'A range, not one confident line.', body: 'Cash over 36 months across 2,000 simulated futures, with best, realistic and worst cases.' },
+  { viz: TornadoViz, title: 'What kills you, ranked.', body: 'Sensitivity analysis shows which assumption decides survival, so you know what to fix first.' },
+  { viz: StressViz, title: 'A stress lab for bad news.', body: 'Competitor price cuts, supply costs, demand slumps, late funding — alone or together.' },
+  { viz: EvidenceViz, title: 'The Evidence Score.', body: 'How much of your plan rests on tested facts versus guesses. Each experiment moves it.' },
+  { viz: RouterViz, size: 'full', title: 'An advisor that doesn’t go down.', body: 'The advisor, pre-mortem and investor memo route across several AI providers. If one is slow or out, the next one answers — and the simulation keeps working with no AI at all.' },
 ]
 
 function useActiveStep(count) {
@@ -60,7 +60,7 @@ export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
-    document.title = 'Venvyora — money, understood'
+    document.title = 'Venvyora — test the idea before the money'
     const on = () => setScrolled(window.scrollY > 12)
     on()
     window.addEventListener('scroll', on, { passive: true })
@@ -95,7 +95,7 @@ export default function Landing() {
           gsap.to(o, {
             v: end, duration: 1.6, ease: 'power3.out',
             scrollTrigger: { trigger: el, start: 'top 90%', once: true },
-            onUpdate: () => (el.textContent = Math.round(o.v)),
+            onUpdate: () => (el.textContent = Math.round(o.v).toLocaleString('en-IN')),
           })
         })
       })
@@ -134,10 +134,10 @@ export default function Landing() {
         <section className="vy-hero" aria-labelledby="hero-title">
           <div className="vy-hero__copy">
             <h1 id="hero-title" className="vy-display">
-              <Lines lines={['Money,', ['understood.', true]]} />
+              <Lines lines={['Test the idea,', ['before the money.', true]]} />
             </h1>
             <p className="vy-hero__sub">
-              Venvyora reads your statements, puts every rupee in its place, flags what looks wrong and answers in plain words.
+              Venvyora turns a startup idea into an assumption sheet, simulates two thousand futures, and tells you which guess to test before you spend real money.
             </p>
             <div className="vy-hero__ctas">
               <Link to={user ? '/app' : '/login'} className="vy-btn vy-btn--primary">
@@ -145,7 +145,7 @@ export default function Landing() {
               </Link>
               <a href="#story" className="vy-btn vy-btn--ghost">See how it works</a>
             </div>
-            <p className="vy-hero__meta"><i /> Live preview — this is the real interface, running on sample data.</p>
+            <p className="vy-hero__meta"><i /> Live preview — a sample cloud kitchen in Chennai, running on the real engine’s numbers.</p>
           </div>
           <div className="vy-hero__device"><Device auto /></div>
         </section>
@@ -153,7 +153,7 @@ export default function Landing() {
         {/* 2 · story on one device */}
         <section className="vy-story" id="story" aria-labelledby="story-title">
           <h2 id="story-title" className="vy-h2" data-rise>
-            <Lines lines={['From a messy statement', ['to a straight answer.', true]]} />
+            <Lines lines={['From a paragraph', ['to a plan you can defend.', true]]} />
           </h2>
           <div className="vy-story__grid">
             <ol className="vy-story__steps">
@@ -177,7 +177,7 @@ export default function Landing() {
         {/* 3 · bento */}
         <section className="vy-how" id="features" aria-labelledby="how-title">
           <h2 id="how-title" className="vy-h2" data-rise>
-            <Lines lines={['Built to be right,', ['and to say when it isn’t.', true]]} />
+            <Lines lines={['Honest about what', ['you don’t know yet.', true]]} />
           </h2>
           <div className="vy-bento">
             {TILES.map(({ viz: Viz, ...t }) => (
@@ -197,20 +197,20 @@ export default function Landing() {
             <p>React · Express · Supabase · FastAPI. Everything below ships in this build.</p>
           </div>
           <dl className="vy-stats">
+            <div><dt>simulated futures per run</dt><dd className="num"><span data-count="2000">2,000</span></dd></div>
+            <div><dt>months modelled, month by month</dt><dd className="num"><span data-count="36">36</span></dd></div>
             <div><dt>AI providers in the fallback chain</dt><dd className="num"><span data-count="6">6</span></dd></div>
-            <div><dt>models in the ML service</dt><dd className="num"><span data-count="5">5</span></dd></div>
-            <div><dt>score range, every point explained</dt><dd className="num">300–900</dd></div>
-            <div className="is-ok"><dt>rows another account can read</dt><dd className="num"><span data-count="0">0</span></dd></div>
+            <div className="is-ok"><dt>numbers the AI makes up</dt><dd className="num"><span data-count="0">0</span></dd></div>
           </dl>
         </section>
 
         {/* 5 · close */}
         <section className="vy-end" aria-labelledby="end-title">
           <h2 id="end-title" className="vy-display vy-end__title" data-rise>
-            <Lines lines={['Know where', ['it went.', true]]} />
+            <Lines lines={['Fail on paper,', ['not in real life.', true]]} />
           </h2>
           <div className="vy-hero__ctas vy-end__ctas">
-            <Link to="/login?mode=signup" className="vy-btn vy-btn--primary vy-btn--lg">Create an account <ArrowUpRight size={18} /></Link>
+            <Link to="/login?mode=signup" className="vy-btn vy-btn--primary vy-btn--lg">Test your idea <ArrowUpRight size={18} /></Link>
             <Link to="/login" className="vy-btn vy-btn--ghost vy-btn--lg">I already have one</Link>
           </div>
         </section>
@@ -218,7 +218,7 @@ export default function Landing() {
 
       <footer className="vy-foot">
         <span className="vy-brand"><Mark size={18} /> Venvyora</span>
-        <p>Built by team Midnight Syntax for the FinTech &amp; Business Innovation track.</p>
+        <p>Built by team Midnight Syntax for the FinTech &amp; Business Innovation track — AI startup validation and market simulation.</p>
         <nav aria-label="Footer">
           <a href="#story">How it works</a>
           <a href="#features">Features</a>
