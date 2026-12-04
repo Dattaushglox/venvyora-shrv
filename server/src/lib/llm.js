@@ -41,6 +41,14 @@ const PROVIDERS = {
   'vertex-claude': { kind: 'anthropic', vertex: 'anthropic', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_CLAUDE_LOCATION || 'global' },
 }
 
+/**
+ * Gemini 3.x thinks before it answers, and those thinking tokens count against max_tokens: a JSON reply can be cut off
+ * mid-string. Vertex Gemini calls therefore ask for light thinking (reasoning_effort, which Vertex maps to Gemini's
+ * thinking level) and get headroom on top of the caller's maxTokens, which stays the size of the visible answer.
+ */
+const VERTEX_REASONING = () => process.env.VERTEX_REASONING_EFFORT || 'low'
+const VERTEX_THINKING_HEADROOM = () => Number(process.env.VERTEX_THINKING_HEADROOM || 2048)
+
 /** Gemini on Vertex can use an API key; Claude on Vertex cannot (Google answers 401 "API keys are not supported"). */
 const vertexKey = (p) => (p.vertex === 'openapi' && process.env.VERTEX_API_KEY) || null
 
@@ -124,7 +132,8 @@ function buildRequest({ provider, model }, { messages, system, temperature = 0.4
       model: vx ? vx.id : model,
       messages: msgs,
       temperature,
-      max_tokens: maxTokens,
+      max_tokens: vx ? maxTokens + VERTEX_THINKING_HEADROOM() : maxTokens,
+      ...(vx ? { reasoning_effort: VERTEX_REASONING() } : {}),
       stream,
       ...(json ? { response_format: { type: 'json_object' } } : {}),
     },
