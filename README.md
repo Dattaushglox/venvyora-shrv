@@ -8,6 +8,76 @@ cheap experiments turn guesses into facts and raise the **Evidence Score**. Web 
 
 **Rule:** the AI drafts, researches and explains. It never produces a number that skips the assumption sheet.
 
+> **The problem.** Most founders find out their idea doesn't work after the money is spent. A spreadsheet gives one
+> forecast, and that forecast is always wrong. Venvyora shows the whole range of futures, what decides between them,
+> and the cheapest test that would tell you which future you're in.
+
+## User flow
+
+1. **Describe the idea** (or open a sample: millet-bowl cloud kitchen, Chennai · natural-skincare D2C, Bengaluru · clinic-scheduling SaaS, Coimbatore).
+2. **AI drafts the assumption sheet.** Price, CAC, churn, market size, unit cost, capacity, fixed costs and more, each as a low / likely / high range tagged with its source.
+3. **Review and edit** every range. Nothing reaches the engine without passing through this sheet.
+4. **Simulate.** 2,000 futures × 36 months gives survival %, a cash fan chart, break-even and best / realistic / worst cases.
+5. **Change decisions.** Use the price, marketing and capital sliders, toggle 5 market shocks, and read the decision map (the best price × marketing plan).
+6. **See what kills you.** Tornado sensitivity, shocks one at a time, capacity bottlenecks and an AI pre-mortem.
+7. **Validate.** Run a cheap experiment on the riskiest, least-proven assumption, record the result, watch the range narrow and the Evidence Score rise.
+8. **Investor report.** A one-page memo exported as a PDF.
+
+## How the engine works (`client/src/lib/sim/engine.js`)
+
+| Step | Method |
+|---|---|
+| Random numbers | Seeded PRNG (mulberry32): the same inputs always give the same answer, so results can be reproduced |
+| Uncertainty | Every assumption is sampled from a **triangular distribution** (low, likely, high) |
+| Simulation | **Monte Carlo**: 2,000 runs × 36 monthly steps, entirely in the browser |
+| Acquisition | paid customers = marketing ÷ CAC × remaining market × price-demand factor × season; referrals = referral rate × customers × remaining market (S-curve saturation) |
+| Marketing returns | CAC rises with spend: CAC × (spend ÷ reference spend)^0.4, which gives diminishing returns |
+| Pricing | Constant-elasticity demand: demand × price multiplier^−1.5; churn rises with price |
+| Retention | customers(t) = customers(t−1) × (1 − churn) + paid + referred |
+| Operations | Units sold = min(demand, capacity); unmet demand is logged as a capacity bottleneck |
+| Cash | Revenue − unit costs − platform fee − fixed costs − marketing, with payment lag (receivables) and one-time startup cost |
+| Failure | A run fails in the first month its cash goes below zero; survival = runs that never fail in 36 months |
+| Outputs | P10 / P50 / P90 cash and revenue per month, survival curve, break-even, median month of failure, bottleneck share |
+| Shocks | Competitor price cut, supply-cost spike, late funding, demand slump, festive boost (each changes CAC, churn, cost or demand from a given month) |
+| Sensitivity | One-at-a-time **tornado**: each assumption at its bad and good end, others at likely, measuring month-24 cash |
+| Decision map | Grid of 6 price × 5 marketing levels, each a 250-run Monte Carlo on a shared seed; best plan = highest survival |
+| Evidence Score | Σ (tornado share of assumption × evidence weight of its source) × 100, where Tested = 1, Benchmark = 0.6, You = 0.3, AI guess / Sample = 0.1 |
+
+## AI in the product
+
+- An **LLM router** (`server/src/lib/llm.js`) sends each task to an ordered list of models and falls back to the next one on failure or timeout.
+  Defaults: **Google Gemini** for structured JSON and reasoning (assumption drafting, pre-mortem, report summary);
+  **Llama 3.3 70B on Groq** for fast chat; **OpenRouter** and **Claude** as fallbacks; local **Ollama** as an optional offline fallback.
+- Every AI call is grounded in `aiContext(venture, results)`: the assumption sheet plus the simulation output.
+- AI output is structured JSON, tagged **AI guess**, and can only change a range on the sheet. It never writes a result.
+- With no API keys, the app runs in demo mode and falls back to the closest sample.
+
+## Tech stack
+
+**Frontend:** React 19, Vite 8, Tailwind CSS 4, React Router 7, Recharts, GSAP, Lucide.
+**Backend:** Node.js, Express 5, Helmet, express-rate-limit, Multer.
+**Database and auth:** Supabase (Postgres, Auth, row-level security, realtime).
+**ML service:** Python, FastAPI, NumPy, pandas, scikit-learn.
+**AI:** Gemini, Llama (Groq), OpenRouter, Claude, Ollama, through one router.
+**Deploy:** Vercel (web) and Render (API and ML) via `render.yaml`.
+
+## Security
+
+- **Secrets stay on the server.** LLM and Supabase service keys live in `server/.env` (git-ignored); the browser never sees them.
+- **Auth:** Supabase Auth with JWT, checked by the API's `requireAuth` middleware.
+- **Data isolation:** Postgres row-level security on every table; `/api/data/<table>` only serves an allow-list of tables.
+- **HTTP hardening:** Helmet security headers, CORS limited to `CLIENT_ORIGIN` when it is set (deployment), rate limiting on AI endpoints (60 requests a minute).
+- **AI containment:** model output must be valid JSON for the expected shape (one retry, then fallback); models have no tools and cannot write results.
+- **Reproducibility:** seeded simulation, so any number in a report can be re-run and checked.
+
+## In progress (after the PS review)
+
+- Marketing presets and a strategy comparison (lean launch, aggressive marketing, penetration / value / premium price, raise at month 6) on shared seeds.
+- Downturn / Base / Boom market scenarios, a monthly burn bar and a startup-vs-monthly cost breakdown.
+- AI Council: four analyst agents (riskiest assumption, target customer, positioning, pricing), plus a judge agent that writes the investment memo and can never rate a startup above the engine's outcome.
+- Customer panel from a preset persona library, with price questions asked before the price is shown.
+- Verdict "Unproven" when survival is high but the Evidence Score is low.
+
 | Doc | What's in it |
 |---|---|
 | **README.md** (this file) | What's built, how to run it, where things live |
@@ -116,7 +186,7 @@ docs/features/          ← one brief per feature (_TEMPLATE.md)
 CLAUDE.md               ← rules every Claude session follows
 ```
 
-Current client features: `overview` · `assistant` · `transactions` · `import` · `scan` · `reports` · `status` · `design`.
+Current client features: `overview` · `idea` · `assumptions` · `simulate` · `risks` · `validate` · `assistant` · `reports` · `status` · `design` (`import`, `transactions` and `scan` from the base build are switched off).
 
 ## Adding a feature (~30 min to scaffold, no shared file edited)
 
