@@ -6,6 +6,7 @@ import { Card, CardHead, Badge, Button, cx } from '@/components/ui/index.jsx'
 import { useVenture, pct } from '@/lib/venture.jsx'
 import { vanWestendorp } from '@/lib/sim/next.js'
 import { panelFor, QUESTIONS } from './personas.js'
+import AiPanel from './AiPanel.jsx'
 import './panel.css'
 
 const rupee = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`
@@ -49,6 +50,8 @@ export default function Panel() {
           ))}
         </ol>
       </div>
+
+      <AiPanel />
 
       {asked && (
         <>
