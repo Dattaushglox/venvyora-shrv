@@ -18,20 +18,14 @@ Code map: `index.js` routes · `contract.js` request/response schemas · `http.j
 - **`template`:** `kitchen | d2c | saas` (or `local_b2c | b2b_saas`). On context routes it may be left out; it is then read from `context.idea.type` (`Local B2C`, `D2C product`, `Simple SaaS`).
 - **Outcome class:** client `Rethink` → Fragile; `Risky` → Unproven if `results.evidence_score_pct` < 40, Viable if ≥ 40, Fragile if no score is sent; `Unproven` and `Viable` keep their names.
 
-## Models: Vertex AI first (`routes.js`)
+## Models: Gemini on Vertex AI for every agent (`routes.js`)
 
-| Route (`LLM_ROUTE_…`) | Used by | Default, in order |
-|---|---|---|
-| `COUNCIL` | Model Builder, the four analysts | Gemini 3.6 Flash on Vertex in `VERTEX_LOCATION` (asia-south1), then Vertex global, then Gemini (AI Studio key), then Anthropic |
-| `COMMITTEE` | Investment committee | Claude Sonnet on Vertex (`vertex-claude`, global), then Anthropic, then Groq Llama, then Gemini (same family as the council: flagged on the memo) |
-| `PANEL` | Panel interviews (about 40 calls) | Gemini on Vertex, Mumbai then global, then Groq, then Gemini |
-| `EXPERIMENTS` | Experiment ideas | Same as `PANEL` |
+Every route (`LLM_ROUTE_COUNCIL`, `_COMMITTEE`, `_PANEL`, `_EXPERIMENTS`) defaults to:
+`vertex:google/gemini-3.5-flash` (asia-south1) → `vertex:google/gemini-3.5-flash|global` → `gemini:gemini-3.6-flash` (AI Studio key).
 
-- **Why this split:** five of the six agents run on Gemini Flash in Mumbai (cheap, fast, mostly in India); the one judge call runs on Claude, a different family, so it does not grade its own work. `sameFamily` compares model families, so Gemini on AI Studio and Gemini on Vertex count as one family.
-- **Needs the core change** on branch `core/vertex-provider` (providers `vertex` and `vertex-claude` in `server/src/lib/llm.js`). Until it is merged, the router skips the Vertex entries and the later ones answer.
-- **Setup:** set `VERTEX_PROJECT` (and optionally `VERTEX_LOCATION`, `VERTEX_CLAUDE_LOCATION`) in `server/.env`; run `gcloud auth application-default login` once; enable the Vertex AI API on the project; enable Claude Sonnet in Model Garden. On Cloud Run, give the service account the Vertex AI User role; no key file is needed.
-- **Not yet verified live:** Google's pages disagree on whether Gemini 3.6 Flash is offered in asia-south1 (the route falls back to global if not), and the Claude model id and regions must be checked in Model Garden. Override any route in `server/.env`.
-- `/committee` flags a same-family judge only when the caller sends `council_providers`: pass `"provider:model"` from `/council`'s `data.agents[]`.
+- **Agents differ by role, not by model.** Each has its own fixed system prompt, forcing question and JSON shape in `prompts.js`. The judge's independence comes from its role (check receipts, never score quality) and the verdict cap enforced in code. Because it shares the council's family, `/committee` adds a note saying so when the caller sends `council_providers` (`"provider:model"` from `/council`'s `data.agents[]`).
+- **Setup:** `server/.env` needs `VERTEX_PROJECT` (project number works), `VERTEX_LOCATION=asia-south1` and `VERTEX_API_KEY` (a Vertex API key; Gemini accepts keys). Needs the core change on branch `core/vertex-provider`; until it is merged the router skips `vertex` and the Gemini API entry answers.
+- **Checked live (Dec 2026, project 584426958079):** `gemini-3.5-flash` answers in asia-south1 through the OpenAI-compatible endpoint with the key; `gemini-3.6-flash` answers 404 there; the global endpoint once refused with "requires an eligible paid billing account", so Mumbai is first.
 
 ## The demo fixture: Chennai cloud kitchen
 

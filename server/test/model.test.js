@@ -9,6 +9,7 @@ import { runCouncil } from '../src/features/model/council.js'
 import { MAX_VERDICT, capVerdict, sameFamily } from '../src/features/model/committee.js'
 import { allocateSeats, answersAreValid, buildIndividuals, clearPanelCache, demandMultipliers, rng, runPanel, vanWestendorp } from '../src/features/model/panel.js'
 import { audienceLibrary, isSourced } from '../src/features/model/audiences.js'
+import { familyOf } from '../src/features/model/routes.js'
 
 // ── fixtures ────────────────────────────────────────────────────────────────────────────────────────
 const body = (over = {}) => ({
@@ -241,15 +242,19 @@ test('sameFamily compares model families, not provider names', () => {
   assert.equal(sameFamily('anthropic:claude-sonnet-5-5', 'vertex-claude:claude-sonnet-5-5'), true)
   assert.equal(sameFamily('groq:llama-3.3-70b-versatile', 'vertex:google/gemini-3.6-flash'), false)
 })
-test('routes: Vertex first everywhere; the council on Gemini and the judge on Claude, different families first', () => {
+test('routes: every agent on Gemini through Vertex first, then the Gemini API; roles differ, the model does not', () => {
   assert.equal(executioner.task, 'council')
   assert.equal(committee.task, 'committee')
   assert.equal(experiments.task, 'experiments')
-  for (const r of ['COUNCIL', 'COMMITTEE', 'PANEL', 'EXPERIMENTS']) assert.match(process.env[`LLM_ROUTE_${r}`], /^vertex(-claude)?:/, r)
-  const first = (r) => process.env[`LLM_ROUTE_${r}`].split(',')[0]
-  assert.equal(sameFamily(first('COUNCIL'), first('COMMITTEE')), false)
-  // every route ends with providers outside Vertex, so a teammate without Google Cloud still gets AI answers
-  for (const r of ['COUNCIL', 'COMMITTEE', 'PANEL', 'EXPERIMENTS']) assert.ok(process.env[`LLM_ROUTE_${r}`].split(',').some((e) => !e.startsWith('vertex')), r)
+  for (const r of ['COUNCIL', 'COMMITTEE', 'PANEL', 'EXPERIMENTS']) {
+    const route = process.env[`LLM_ROUTE_${r}`].split(',')
+    assert.match(route[0], /^vertex:google\/gemini-/, r)
+    assert.ok(route.every((e) => familyOf(e) === 'google'), r)
+    assert.ok(route.some((e) => e.startsWith('gemini:')), r) // works without Google Cloud, with an AI Studio key
+  }
+  // the roles are what differ: every agent has its own system prompt
+  const systems = [builder, ...COUNCIL, committee, experiments].map((d) => d.system)
+  assert.equal(new Set(systems).size, systems.length)
 })
 
 test('the panel interviews use their own route, so the shared "fast" route of other features is untouched', async () => {

@@ -1,25 +1,26 @@
 /*
- * Which model serves which agent: LLM router routes for this feature (server/src/lib/llm.js), Vertex AI first.
- * Each default is used only when server/.env does not set LLM_ROUTE_<NAME>. Providers with no credentials are
- * skipped by the router, so the later entries keep the app working for anyone without Google Cloud access.
+ * Which model serves which agent: LLM router routes for this feature (server/src/lib/llm.js).
+ * Every agent runs on Gemini through Vertex AI (Mumbai first, then Vertex's global endpoint, then the Gemini API with an
+ * AI Studio key). The agents differ by ROLE, not by model: each has its own fixed system prompt, forcing question and
+ * JSON shape in prompts.js. The judge's independence comes from its role (check receipts, never score quality) and from
+ * the verdict cap enforced in code, not from a different model family.
  *
- *   council      Model Builder + the four analysts   Gemini on Vertex, Mumbai first, then the global endpoint
- *   committee    the investment-committee judge      Claude on Vertex: a different family from the council, so it is
- *                                                    not grading its own work. A Gemini fallback is flagged on the memo.
- *   panel        customer-panel interviews (~40)     Gemini on Vertex (many small calls)
- *   experiments  experiment ideas                    Gemini on Vertex
+ *   council      Model Builder + the four analysts
+ *   committee    the investment-committee judge
+ *   panel        customer-panel interviews (~40 small calls)
+ *   experiments  experiment ideas
  *
- * "vertex" / "vertex-claude" need the core change on branch core/vertex-provider; until it is merged the router does
- * not know them and simply skips to the next entry. "|global" picks Vertex's global endpoint for that one entry.
- * Model ids and regions change: check Model Garden and set the routes in server/.env if a default is not offered.
+ * Each default is used only when server/.env does not set LLM_ROUTE_<NAME>. "vertex" needs the core change on branch
+ * core/vertex-provider; until it is merged the router skips it and the Gemini API entry answers.
+ * gemini-3.5-flash is what project 584426958079 can use today (3.6 Flash answered 404 there, Dec 2026).
  */
-const GEMINI_VERTEX = 'vertex:google/gemini-3.6-flash,vertex:google/gemini-3.6-flash|global'
+const GEMINI = 'vertex:google/gemini-3.5-flash,vertex:google/gemini-3.5-flash|global,gemini:gemini-3.6-flash'
 
 export const ROUTE_DEFAULTS = {
-  COUNCIL: `${GEMINI_VERTEX},gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5`,
-  COMMITTEE: 'vertex-claude:claude-sonnet-5-5,anthropic:claude-sonnet-5-5,groq:llama-3.3-70b-versatile,vertex:google/gemini-3.6-flash|global,gemini:gemini-3.6-flash',
-  PANEL: `${GEMINI_VERTEX},groq:llama-3.3-70b-versatile,gemini:gemini-3.6-flash`,
-  EXPERIMENTS: `${GEMINI_VERTEX},groq:llama-3.3-70b-versatile,gemini:gemini-3.6-flash`,
+  COUNCIL: GEMINI,
+  COMMITTEE: GEMINI,
+  PANEL: GEMINI,
+  EXPERIMENTS: GEMINI,
 }
 for (const [name, route] of Object.entries(ROUTE_DEFAULTS)) process.env[`LLM_ROUTE_${name}`] ??= route
 

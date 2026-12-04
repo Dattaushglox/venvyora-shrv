@@ -111,7 +111,7 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       const { out, meta } = await callAgent(committee, withBlocks, { complete })
       audit(req)(meta)
       const family = councilProviders.some((p) => sameFamily(str(p, 80), `${meta.provider}:${meta.model}`))
-      const notes = family ? ['Judged by the same model family as the council. Enable Claude on Vertex (vertex-claude) or add another provider so the judge is a different family.'] : []
+      const notes = family ? ['The judge runs on the same model family as the council. Its checks come from its own role and the verdict cap in code, not from a second model.'] : []
       return { data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes, mode: 'ai' }, meta }
     } catch (e) {
       rethrowBadRequest(e)
