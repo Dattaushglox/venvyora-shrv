@@ -1,0 +1,577 @@
+{
+  "_note": "Saved AI answers for the Chennai cloud kitchen demo, served by demo-cache.js only when the live AI cannot answer and the request matches `match`. Recorded from a real AI run by cache/generate.mjs on fixtures/chennai-cloud-kitchen.json. Every figure inside is an AI guess on sample assumptions, not market data. The panel ran on ILLUSTRATIVE audience profiles (hand-set placeholders), as its label says.",
+  "scenario": "chennai-cloud-kitchen",
+  "generatedAt": "2026-12-04T19:48:20.881Z",
+  "generatedBy": {
+    "council": [
+      "vertex:google/gemini-3.5-flash",
+      "vertex:google/gemini-3.5-flash",
+      "vertex:google/gemini-3.5-flash",
+      "vertex:google/gemini-3.5-flash"
+    ],
+    "committee": "vertex:google/gemini-3.5-flash",
+    "prompt_version": "model-v2.0"
+  },
+  "match": {
+    "template": "kitchen",
+    "city": "Chennai",
+    "name": "Millet bowl cloud kitchen",
+    "assumptions": {
+      "price": 229,
+      "unitCost": 110,
+      "platformFee": 0.2,
+      "ordersPerCustomer": 3.2,
+      "cac": 220,
+      "churn": 0.18,
+      "referral": 0.08,
+      "marketSize": 30000,
+      "capacity": 6000,
+      "fixedCosts": 190000,
+      "startupCost": 800000
+    },
+    "decisions": {
+      "price_multiplier": 1,
+      "marketing_per_month_inr": 60000,
+      "capital_inr": 1500000
+    }
+  },
+  "council": {
+    "mode": "ai",
+    "council": {
+      "executioner": {
+        "riskiestAssumption": "cac",
+        "killTest": "Run targeted Instagram/Facebook ads targeting OMR office workers offering a 'Millet Bowl Trial Week' pre-order via WhatsApp. Track actual cost per lead/customer acquisition.",
+        "killLine": "Fewer than 25 pre-orders or CAC exceeds ₹250.",
+        "flaws": [
+          {
+            "flaw": "High CAC and high churn risk for food delivery where customers are notoriously disloyal.",
+            "kind": "fatal",
+            "fix": "Cannot easily fix if unit economics are eaten by platform fees and high CAC."
+          },
+          {
+            "flaw": "Platform fees (up to 25%) and high unit costs (up to ₹130) leave razor-thin margins on a ₹229 price point.",
+            "kind": "fixable",
+            "fix": "Drive sales heavily through the direct WhatsApp channel to bypass Swiggy/Zomato commissions."
+          },
+          {
+            "flaw": "Capacity bottleneck hits by month 11 in 62% of successful runs, capping upside.",
+            "kind": "fixable",
+            "fix": "Outsource kitchen prep or plan a second dark kitchen location once capacity reaches 80%."
+          }
+        ],
+        "verdict": "Do not launch a kitchen until you prove OMR techies will actually buy millets repeatedly without massive discounts.",
+        "finding": "The business is highly sensitive to CAC (15% impact) and Price (22% impact), both of which are currently unverified guesses.",
+        "vote": {
+          "stance": "Test first",
+          "confidence": "Medium",
+          "reasons": [
+            "CAC is an AI-generated guess (likely ₹220) which could easily be higher in the competitive OMR food market.",
+            "Purchases per customer (likely 3.2) is an AI guess; if repeat rate is lower, the business model collapses.",
+            "31% of simulation runs end in bankruptcy within Year 1."
+          ],
+          "receipts": [
+            {
+              "claim": "User estimated launch cost is high",
+              "figure": "₹8,00,000"
+            },
+            {
+              "claim": "Median cash runs out in month 4 if things go wrong",
+              "figure": "4"
+            },
+            {
+              "claim": "Evidence score is dangerously low",
+              "figure": "29%"
+            }
+          ]
+        },
+        "source": "ai_guess"
+      },
+      "customer": {
+        "profiles": [
+          {
+            "id": "late_shift_it_t1",
+            "weight": 0.7,
+            "job": "Stay energized and healthy during night shifts without feeling bloated or sluggish",
+            "alternative": "Greasy fast food or heavy biryani from late-night delivery joints",
+            "trigger": "A bad medical checkup report or persistent acid reflux at 2 AM"
+          },
+          {
+            "id": "working_couple_t1",
+            "weight": 0.3,
+            "job": "Outsource dinner cooking on exhausting weekdays without feeling guilty about eating junk",
+            "alternative": "Cooking simple meals late at night or ordering expensive, oily restaurant food",
+            "trigger": "Both partners reaching home past 8 PM with zero energy left to prep food"
+          }
+        ],
+        "verdict": "Late-shift IT professionals will drive this; they eat at desks, order frequently, and influence peer groups in the same office bays.",
+        "finding": "The late-shift IT professional is the compounding winner because peer-to-peer desk visibility triggers organic word-of-mouth in OMR tech parks.",
+        "vote": {
+          "stance": "Test first",
+          "confidence": "Medium",
+          "reasons": [
+            "High dependency on Swiggy/Zomato discovery which eats margins through commissions",
+            "Retention assumptions (churn and repeat orders) are currently unproven AI guesses",
+            "Millet adoption requires overcoming taste and texture biases to secure repeat purchases"
+          ],
+          "receipts": [
+            {
+              "claim": "The target price point per bowl is set at a likely value of ₹229",
+              "figure": "₹229 (price in assumptions)"
+            },
+            {
+              "claim": "The reachable market size in the OMR region is estimated at 30,000 customers",
+              "figure": "30,000 (marketSize in assumptions)"
+            }
+          ]
+        },
+        "source": "ai_guess"
+      },
+      "positioning": {
+        "realAlternative": "Home-cooked lunch box (dabba) or office cafeteria food",
+        "bindingConstraint": "Aggregator visibility and unit economics after 30% platform commissions; incumbents can easily outspend on ad slots.",
+        "adjacentSurfaces": [
+          {
+            "surface": "B2B corporate cafeteria subscription contracts in OMR tech parks",
+            "why": "Secures recurring bulk volume bypassing aggregator commissions",
+            "evidenceNeeded": "At least 3 corporate HRs signing letters of intent for weekly healthy lunch days",
+            "source": "ai_guess"
+          },
+          {
+            "surface": "Packaged ready-to-heat millet mixes sold via quick commerce",
+            "why": "Scales beyond Chennai geography without kitchen infrastructure",
+            "evidenceNeeded": "15% of WhatsApp customers asking for dry mixes to take home or travel with",
+            "source": "ai_guess"
+          }
+        ],
+        "competitors": [
+          {
+            "name": "EatFit",
+            "price": 250,
+            "weakness": "High platform markup and generalized healthy menu rather than specialized millet focus",
+            "source": "ai_guess",
+            "confirm": true
+          },
+          {
+            "name": "Freshmenu",
+            "price": 220,
+            "weakness": "Inconsistent menu rotation with very few dedicated millet options",
+            "source": "ai_guess",
+            "confirm": true
+          },
+          {
+            "name": "Local tiffin services",
+            "price": 120,
+            "weakness": "Lack of on-demand delivery tracking and professional packaging",
+            "source": "ai_guess",
+            "confirm": true
+          }
+        ],
+        "verdict": "A hyper-local play that must bypass aggregator tax to survive.",
+        "finding": "While the target price of ₹229 is competitive, relying on Swiggy/Zomato will erode margins unless the WhatsApp direct channel dominates.",
+        "vote": {
+          "stance": "Test first",
+          "confidence": "Medium",
+          "reasons": [
+            "High dependency on high-commission food aggregators for discovery",
+            "OMR is a highly competitive micro-market for food delivery",
+            "Millet-only menu is a strong niche but has lower daily repeat potential than standard meals"
+          ],
+          "receipts": [
+            {
+              "claim": "The business model assumes a likely price point of ₹229 per order",
+              "figure": "₹229"
+            }
+          ]
+        },
+        "source": "ai_guess"
+      },
+      "pricing": {
+        "penetration": 169,
+        "value": 249,
+        "premium": 349,
+        "attacks": [
+          "What single competitor move makes your price look wrong overnight? If EatFit launches a dedicated millet bowl line at ₹149 with deep aggregator discounts, your ₹229 price point becomes instantly uncompetitive.",
+          "With platform fees reaching up to 25% and unit costs at ₹110, a ₹229 price leaves you with only ₹61 to cover a massive ₹220 CAC, forcing an unsustainable reliance on high repeat rates.",
+          "Local tiffin services offer cheaper home-style meals, meaning price-sensitive office workers will churn quickly (up to 28% monthly) once the novelty of millet wears off."
+        ],
+        "verdict": "Your pricing model is squeezed between high aggregator fees and a CAC that almost equals your single-unit revenue.",
+        "finding": "Price is the single largest driver of your business viability (22% impact), yet your current price of ₹229 is highly vulnerable to aggregator commission structures.",
+        "vote": {
+          "stance": "Test first",
+          "confidence": "Medium",
+          "reasons": [
+            "The evidence score is extremely low, meaning key metrics are mostly unverified guesses.",
+            "CAC of ₹220 is too high relative to the ₹229 price, making unit economics highly sensitive to churn.",
+            "Platform fees of up to 25% severely dilute the net margin on Swiggy and Zomato."
+          ],
+          "receipts": [
+            {
+              "claim": "Price is the top driver of outcome",
+              "figure": "22%"
+            },
+            {
+              "claim": "The current evidence base is highly speculative",
+              "figure": "29%"
+            },
+            {
+              "claim": "Likely cost to win a customer is nearly equal to the price of one bowl",
+              "figure": "₹220"
+            }
+          ]
+        },
+        "source": "ai_guess"
+      },
+      "status": {
+        "executioner": "ok",
+        "customer": "ok",
+        "positioning": "ok",
+        "pricing": "ok"
+      }
+    },
+    "competitors": [
+      {
+        "name": "EatFit",
+        "price": 250,
+        "weakness": "High platform markup and generalized healthy menu rather than specialized millet focus",
+        "source": "ai_guess",
+        "confirm": true
+      },
+      {
+        "name": "Freshmenu",
+        "price": 220,
+        "weakness": "Inconsistent menu rotation with very few dedicated millet options",
+        "source": "ai_guess",
+        "confirm": true
+      },
+      {
+        "name": "Local tiffin services",
+        "price": 120,
+        "weakness": "Lack of on-demand delivery tracking and professional packaging",
+        "source": "ai_guess",
+        "confirm": true
+      }
+    ],
+    "cards": [
+      {
+        "id": "executioner",
+        "name": "Idea Executioner",
+        "status": "ok",
+        "verdict": "Do not launch a kitchen until you prove OMR techies will actually buy millets repeatedly without massive discounts.",
+        "finding": "The business is highly sensitive to CAC (15% impact) and Price (22% impact), both of which are currently unverified guesses.",
+        "tag": "AI guess, please confirm"
+      },
+      {
+        "id": "customer",
+        "name": "Customer Microscope",
+        "status": "ok",
+        "verdict": "Late-shift IT professionals will drive this; they eat at desks, order frequently, and influence peer groups in the same office bays.",
+        "finding": "The late-shift IT professional is the compounding winner because peer-to-peer desk visibility triggers organic word-of-mouth in OMR tech parks.",
+        "tag": "AI guess, please confirm"
+      },
+      {
+        "id": "positioning",
+        "name": "Positioning Forge",
+        "status": "ok",
+        "verdict": "A hyper-local play that must bypass aggregator tax to survive.",
+        "finding": "While the target price of ₹229 is competitive, relying on Swiggy/Zomato will erode margins unless the WhatsApp direct channel dominates.",
+        "tag": "AI guess, please confirm"
+      },
+      {
+        "id": "pricing",
+        "name": "Pricing Adversary",
+        "status": "ok",
+        "verdict": "Your pricing model is squeezed between high aggregator fees and a CAC that almost equals your single-unit revenue.",
+        "finding": "Price is the single largest driver of your business viability (22% impact), yet your current price of ₹229 is highly vulnerable to aggregator commission structures.",
+        "tag": "AI guess, please confirm"
+      }
+    ],
+    "agents": [
+      {
+        "agent": "executioner",
+        "ok": true,
+        "prompt_version": "model-v2.0",
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash",
+        "ms": 3617,
+        "retried": false,
+        "warnings": [
+          "250 is not in the simulation figures",
+          "80 is not in the simulation figures"
+        ]
+      },
+      {
+        "agent": "customer",
+        "ok": true,
+        "prompt_version": "model-v2.0",
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash",
+        "ms": 5376,
+        "retried": false,
+        "warnings": []
+      },
+      {
+        "agent": "positioning",
+        "ok": true,
+        "prompt_version": "model-v2.0",
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash",
+        "ms": 21415,
+        "retried": false,
+        "warnings": [
+          "30 is not in the simulation figures"
+        ]
+      },
+      {
+        "agent": "pricing",
+        "ok": true,
+        "prompt_version": "model-v2.0",
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash",
+        "ms": 22707,
+        "retried": false,
+        "warnings": [
+          "149 is not in the simulation figures",
+          "61 is not in the simulation figures"
+        ]
+      }
+    ],
+    "complete": true,
+    "analysts": {
+      "executioner": {
+        "role": "Idea Executioner",
+        "headline": "Do not launch a kitchen until you prove OMR techies will actually buy millets repeatedly without massive discounts.",
+        "answer": "The business is highly sensitive to CAC (15% impact) and Price (22% impact), both of which are currently unverified guesses.",
+        "points": [
+          "Run targeted Instagram/Facebook ads targeting OMR office workers offering a 'Millet Bowl Trial Week' pre-order via WhatsApp. Track actual cost per lead/customer acquisition.",
+          "Kill line: Fewer than 25 pre-orders or CAC exceeds ₹250."
+        ],
+        "assumption": "cac",
+        "killTest": "Run targeted Instagram/Facebook ads targeting OMR office workers offering a 'Millet Bowl Trial Week' pre-order via WhatsApp. Track actual cost per lead/customer acquisition.",
+        "killLine": "Fewer than 25 pre-orders or CAC exceeds ₹250.",
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash"
+      },
+      "microscope": {
+        "role": "Customer Microscope",
+        "headline": "Late-shift IT professionals will drive this; they eat at desks, order frequently, and influence peer groups in the same office bays.",
+        "answer": "The late-shift IT professional is the compounding winner because peer-to-peer desk visibility triggers organic word-of-mouth in OMR tech parks.",
+        "points": [
+          "Late-shift IT professional (Tier 1): Stay energized and healthy during night shifts without feeling bloated or sluggish",
+          "Working couple (Tier 1): Outsource dinner cooking on exhausting weekdays without feeling guilty about eating junk"
+        ],
+        "job": "Stay energized and healthy during night shifts without feeling bloated or sluggish",
+        "alternative": "Greasy fast food or heavy biryani from late-night delivery joints",
+        "trigger": "A bad medical checkup report or persistent acid reflux at 2 AM",
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash"
+      },
+      "forge": {
+        "role": "Positioning Forge",
+        "headline": "A hyper-local play that must bypass aggregator tax to survive.",
+        "answer": "Home-cooked lunch box (dabba) or office cafeteria food",
+        "points": [
+          "EatFit: High platform markup and generalized healthy menu rather than specialized millet focus",
+          "Freshmenu: Inconsistent menu rotation with very few dedicated millet options",
+          "Local tiffin services: Lack of on-demand delivery tracking and professional packaging"
+        ],
+        "competitors": [
+          {
+            "name": "EatFit",
+            "note": "High platform markup and generalized healthy menu rather than specialized millet focus",
+            "price": 250,
+            "source": "ai_guess"
+          },
+          {
+            "name": "Freshmenu",
+            "note": "Inconsistent menu rotation with very few dedicated millet options",
+            "price": 220,
+            "source": "ai_guess"
+          },
+          {
+            "name": "Local tiffin services",
+            "note": "Lack of on-demand delivery tracking and professional packaging",
+            "price": 120,
+            "source": "ai_guess"
+          }
+        ],
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash"
+      },
+      "pricing": {
+        "role": "Pricing Adversary",
+        "headline": "Your pricing model is squeezed between high aggregator fees and a CAC that almost equals your single-unit revenue.",
+        "answer": "Price is the single largest driver of your business viability (22% impact), yet your current price of ₹229 is highly vulnerable to aggregator commission structures.",
+        "points": [
+          "What single competitor move makes your price look wrong overnight? If EatFit launches a dedicated millet bowl line at ₹149 with deep aggregator discounts, your ₹229 price point becomes instantly uncompetitive.",
+          "With platform fees reaching up to 25% and unit costs at ₹110, a ₹229 price leaves you with only ₹61 to cover a massive ₹220 CAC, forcing an unsustainable reliance on high repeat rates.",
+          "Local tiffin services offer cheaper home-style meals, meaning price-sensitive office workers will churn quickly (up to 28% monthly) once the novelty of millet wears off."
+        ],
+        "provider": "vertex",
+        "model": "google/gemini-3.5-flash"
+      }
+    },
+    "status": {
+      "executioner": "ok",
+      "microscope": "ok",
+      "forge": "ok",
+      "pricing": "ok",
+      "judge": "not_run"
+    },
+    "notes": {
+      "judge": "The investment committee is a separate call now: POST /api/model/committee."
+    },
+    "judge": null
+  },
+  "panel": {
+    "status": "ok",
+    "label": "Synthetic panel: a first read, not real demand. Buyers were built from ILLUSTRATIVE audience profiles (hand-set placeholders, not sourced data).",
+    "mode": "ai",
+    "seats": 20,
+    "valid": 19,
+    "dropped": 1,
+    "founderPriceInr": 229,
+    "low": 155,
+    "optimal": 222,
+    "high": 386,
+    "indifference": 251,
+    "priceInsideRange": true,
+    "buyRate": 1,
+    "trialShare": 0.5,
+    "discount": 0.5,
+    "demandMultipliers": [
+      {
+        "price": 137,
+        "multiplier": 1.01
+      },
+      {
+        "price": 160,
+        "multiplier": 1.01
+      },
+      {
+        "price": 183,
+        "multiplier": 1.01
+      },
+      {
+        "price": 206,
+        "multiplier": 1.01
+      },
+      {
+        "price": 229,
+        "multiplier": 1
+      },
+      {
+        "price": 252,
+        "multiplier": 0.98
+      },
+      {
+        "price": 275,
+        "multiplier": 0.97
+      },
+      {
+        "price": 298,
+        "multiplier": 0.91
+      },
+      {
+        "price": 321,
+        "multiplier": 0.81
+      },
+      {
+        "price": 344,
+        "multiplier": 0.66
+      },
+      {
+        "price": 366,
+        "multiplier": 0.52
+      }
+    ],
+    "byProfile": [
+      {
+        "profile_id": "late_shift_it_t1",
+        "name": "Late-shift IT professional (Tier 1)",
+        "seats": 14,
+        "valid": 14,
+        "buyRate": 1,
+        "typicalAcceptableInr": 240,
+        "topObjection": "I would stop ordering if the portion size is too small to keep me full during my shift, or if the delivery on OMR is consistently delayed."
+      },
+      {
+        "profile_id": "working_couple_t1",
+        "name": "Working couple (Tier 1)",
+        "seats": 6,
+        "valid": 5,
+        "buyRate": 1,
+        "typicalAcceptableInr": 350,
+        "topObjection": "We would stop ordering if the portion size is too small to be filling, if the delivery is consistently late, or if the taste is too bland."
+      }
+    ],
+    "quotes": [
+      {
+        "who": "Late-shift IT professional (Tier 1) #1",
+        "text": "At 229 INR, it is slightly cheaper than what I usually pay for my late-shift dinners on Swiggy. A healthy millet bowl is a welcome break from greasy canteen food and heavy restaurant meals."
+      },
+      {
+        "who": "Late-shift IT professional (Tier 1) #2",
+        "text": "At 229 INR, it is cheaper than my usual dinner orders on Swiggy which cost around 250-300 INR. Since I work late shifts in OMR, having a healthy, light millet option is highly appealing and fits my bu"
+      },
+      {
+        "who": "Late-shift IT professional (Tier 1) #3",
+        "text": "At 229 INR, it is cheaper than my usual office meals which cost around 250-322 INR. Healthy millet bowls are a great alternative to heavy canteen food during my late shifts."
+      },
+      {
+        "who": "Late-shift IT professional (Tier 1) #4",
+        "text": "At 229 INR, it is cheaper than my usual dinner orders on Swiggy which cost around 250 to 380 INR. Since I work late shifts in OMR, a healthy millet bowl is a great, guilt-free alternative to heavy res"
+      },
+      {
+        "who": "Late-shift IT professional (Tier 1) #5",
+        "text": "At 229 INR, it is cheaper than my usual 250 INR spend on office dinners. Healthy millet bowls are a great alternative to greasy canteen food or standard Swiggy orders during my late shifts in OMR."
+      }
+    ],
+    "source": "ai_guess"
+  },
+  "committee": {
+    "verdict": "Test first",
+    "model_verdict": "Test first",
+    "max_verdict": "Test first",
+    "capped": false,
+    "memo": "The simulation shows a 69% survival rate, but this is highly sensitive to unverified assumptions. With an evidence score of only 29%, the business model is highly vulnerable to high customer acquisition costs and platform fees. Testing demand and direct-to-consumer channels first is critical before investing in kitchen infrastructure.",
+    "receipts": [
+      {
+        "claim": "Price is the single largest driver of outcome.",
+        "figure": "0.22 share in results.what_drives_outcome"
+      },
+      {
+        "claim": "A significant portion of simulation runs end in bankruptcy within Year 1.",
+        "figure": "0.31 runs_out_in_year_1 in results"
+      },
+      {
+        "claim": "The evidence score is extremely low, indicating unverified assumptions.",
+        "figure": "29% evidence_score_pct"
+      }
+    ],
+    "disagreements": [
+      {
+        "council": "The Executioner identifies CAC as the riskiest assumption.",
+        "simulation": "The simulation identifies Price (22% share) as the primary driver of outcome, with CAC (15% share) as the second."
+      }
+    ],
+    "riskiest_vs_tornado": "No. The Idea Executioner focuses on CAC (15% impact), whereas the tornado analysis shows Price has the highest impact at 22%.",
+    "flattering_number": {
+      "what": "69% 3-year survival rate",
+      "why": "This number assumes a 'likely' CAC of ₹220 and 3.2 purchases per customer, both of which are unverified AI guesses that may not hold in the highly competitive OMR market."
+    },
+    "question_you_cant_answer": "How will you maintain a high repeat purchase rate (3.2x) and low churn (18%) when customers on food aggregators are notoriously disloyal and driven by discounts?",
+    "conditions": [
+      "Run the 'Millet Bowl Trial Week' pre-order test via WhatsApp to prove a CAC below ₹250.",
+      "Secure at least 3 corporate HR letters of intent for weekly healthy lunch days to bypass aggregator commissions."
+    ],
+    "judge": {
+      "provider": "vertex",
+      "model": "google/gemini-3.5-flash"
+    },
+    "sameFamilyAsCouncil": true,
+    "notes": [
+      "The judge runs on the same model family as the council. Its checks come from its own role and the verdict cap in code, not from a second model."
+    ],
+    "mode": "ai"
+  }
+}

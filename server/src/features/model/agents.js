@@ -11,7 +11,8 @@
  *   F10 committee     investment-committee judge, verdict capped       task: committee
  *
  * "council", "committee", "panel" and "experiments" are routes in the LLM router, with defaults in routes.js (Vertex AI
- * first; council on Gemini, the judge on Claude, so it is not grading its own family). Override in server/.env.
+ * first; every agent, the judge included, on Gemini). The judge is therefore NOT on a different model family; each
+ * committee answer says so in `judgeIndependence` (model-metadata.js). Override in server/.env.
  */
 import { buildOut, committeeOut, customerOut, executionerOut, experimentsOut, positioningOut, pricingOut } from './schemas.js'
 import { AgentError, clamp, founderPrice, round, safeKey, str } from './validate.js'
