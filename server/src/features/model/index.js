@@ -135,15 +135,16 @@ router.post('/predict', requireAuth, async (req, res) => {
     const ctx = cleanContext(req.body)
     const template = templateOf(req.body)
     const notes = []
-    let council = null, panel = null, committeeOut = null
-    try { council = (await runCouncil(ctx, template, { complete, log: audit(req) })).council } catch (e) { notes.push(`Council unavailable: ${publicError(e)}`) }
+    let council = null, panel = null, committeeOut = null, councilRun = null
+    try { councilRun = await runCouncil(ctx, template, { complete, log: audit(req) }); council = councilRun.council } catch (e) { notes.push(`Council unavailable: ${publicError(e)}`) }
     try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
     try {
       const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
       audit(req)(r.meta)
       committeeOut = r.out
     } catch (e) { notes.push(`Committee unavailable: ${publicError(e)}`) }
-    res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), notes } })
+    // the screens need the agents' own outputs as well as the decision, so they come back too
+    res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), council, competitors: councilRun?.competitors ?? [], cards: councilRun?.cards ?? [], panel, committee: committeeOut, notes } })
   } catch (e) { fail(res, e) }
 })
 
