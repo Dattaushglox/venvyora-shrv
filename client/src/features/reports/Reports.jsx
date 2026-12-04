@@ -9,6 +9,8 @@ import { FanChart } from '@/components/venture/charts.jsx'
 import { SOURCES, EXPERIMENTS } from '@/lib/sim/templates.js'
 import { verdict, riskiest } from '@/lib/sim/explain.js'
 import { aiContext } from '@/lib/sim/context.js'
+import { failureAnalysis } from '@/lib/sim/next.js'
+import { decide, modelContext } from '../model-api/api.js'
 import './report.css'
 
 /** Written from the figures alone when no AI is configured — same shape as the AI memo. */
@@ -37,8 +39,17 @@ export default function Reports() {
   const [memo, setMemo] = useState(null)
   const [src, setSrc] = useState('')
   const [writing, setWriting] = useState(false)
+  const [decision, setDecision] = useState(null)
 
   useEffect(() => { if (venture && results) { setMemo(localMemo(venture, results)); setSrc('Written from the figures (no AI)') } }, [venture?.id, results]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the decision and prediction: the council's saved one if there is one, else the simulation and code checks alone
+  useEffect(() => {
+    if (!venture || !results) return undefined
+    if (venture.committee?.decision) { setDecision(venture.committee.decision); return undefined }
+    let alive = true
+    decide(modelContext(venture, results, { failures: failureAnalysis(venture) })).then((r) => alive && setDecision(r)).catch(() => alive && setDecision(null))
+    return () => { alive = false }
+  }, [venture?.id, results, venture?.committee?.decision]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!venture || !results || !memo) return null
   const { mc, scenarios } = results
 
@@ -105,6 +116,27 @@ export default function Reports() {
             <p className="mt-3 text-[19px] tracking-[-.015em]">{venture.committee.verdict}</p>
             <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{venture.committee.memo}</p>
             {venture.committee.conditions?.length > 0 && <ul className="mt-3 space-y-1 text-[13px]">{venture.committee.conditions.map((c) => <li key={c}>— {c}</li>)}</ul>}
+          </section>
+        )}
+
+        {decision && (
+          <section className="avoid-break border-b border-rule py-7">
+            <div className="flex items-baseline justify-between"><h2 className="report-h">Decision and prediction</h2><span className="text-[12px] text-ink-3">{venture.committee?.decision ? 'Weighs the council you saved' : 'From the simulation and code checks'}</span></div>
+            <p className="mt-3 text-[19px] tracking-[-.015em]">{decision.decision}</p>
+            <p className="mt-1 text-[13px] text-ink-2">{decision.bindingRule}</p>
+            <p className="mt-3 text-[14px] leading-relaxed">{decision.prediction.statement}</p>
+            <p className="mt-2 text-[11.5px] text-ink-3">{decision.prediction.basis}</p>
+            <h3 className="mt-5 text-[12px] uppercase tracking-[.08em] text-ink-3">How far to trust it: {decision.confidence.overall.level}</h3>
+            <p className="mt-1 text-[13px] text-ink-2">{decision.confidence.overall.because}</p>
+            <ul className="mt-2 space-y-1 text-[12.5px]">{decision.confidence.dimensions.map((d) => <li key={d.id}><b className="font-medium">{d.title}:</b> {d.level}. <span className="text-ink-2">{d.because}</span></li>)}</ul>
+            <h3 className="mt-5 text-[12px] uppercase tracking-[.08em] text-ink-3">Seven classic mistakes, checked</h3>
+            <ul className="mt-2 space-y-1 text-[12.5px]">{decision.mistakeAudit.map((m) => <li key={m.id}><b className="font-medium">{m.status}.</b> {m.finding}</li>)}</ul>
+            {decision.whatWouldProveThisWrong.length > 0 && (
+              <>
+                <h3 className="mt-5 text-[12px] uppercase tracking-[.08em] text-ink-3">What would prove this wrong</h3>
+                <ul className="mt-2 space-y-1 text-[12.5px]">{decision.whatWouldProveThisWrong.map((w, i) => <li key={i}>{w.signal}: <span className="text-ink-2">{w.killLine}</span></li>)}</ul>
+              </>
+            )}
           </section>
         )}
 

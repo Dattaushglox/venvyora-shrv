@@ -67,7 +67,7 @@ export default function Council() {
     setBusy(false)
   }
 
-  const saveMemo = () => update({ committee: { verdict: judged, memo: council.judge.memo, conditions: council.judge.conditions, at: new Date().toISOString() } })
+  const saveMemo = () => update({ committee: { verdict: judged, memo: council.judge.memo, conditions: council.judge.conditions, at: new Date().toISOString(), ...(report?.withAgents ? { decision: report.data } : {}) } })
   const saved = venture.committee?.memo === council.judge.memo
 
   return (
