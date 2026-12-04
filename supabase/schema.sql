@@ -3,6 +3,7 @@
 --  Generic fintech core: profiles, accounts, transactions, goals, ai_logs.
 --  Every user-owned table has RLS: users only see their own rows.
 --  Add PS-specific tables tomorrow by copying the "transactions" pattern.
+--  Mirrored as migrations/000_core.sql (for the Supabase CLI / GitHub integration). Change both together.
 -- ═══════════════════════════════════════════════════════════
 
 create extension if not exists "pgcrypto";
