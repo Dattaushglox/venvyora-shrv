@@ -1,6 +1,6 @@
 # Model agents (v2 plan, stream B): `/api/model`
 
-**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` (45, with a fake model)
+**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` (61, with a fake model)
 **Status:** server built to `docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`. Not yet run against a real AI key. Screens not yet connected.
 
 An "agent" here is a **role**: a fixed system prompt (in `agents.js`, readable at `GET /api/model/meta`), a slice of data it may see, a Zod schema for its answer and a normaliser that rebuilds the answer in code. No tools, no memory, no loops, no agent calling another. One call in, one checked answer out; a wrong shape gets one retry with the problem spelled out, then the agent is **skipped with a visible note**.
@@ -17,6 +17,7 @@ An "agent" here is a **role**: a fixed system prompt (in `agents.js`, readable a
 | F8 | **Panel interviewer** | 4 Van Westendorp questions, no price shown; then "would you buy at ₹X?" | `fast` | `POST /panel` |
 | F9 | **Experiment ideas** | three cheap tests for the riskiest assumptions | `fast` | `POST /experiments` |
 | F10 | **Investment Committee** | five checks (below) | `committee` | `POST /committee` |
+| n/a | **Confidence report** | pure code, no AI call | none | `POST /confidence` |
 
 The four council agents run in parallel. `council` and `committee` are routes in the LLM router. Defaults put different families first (council: Claude then Gemini; committee: Gemini then Claude) so the judge is not grading its own work. Override with `LLM_ROUTE_COUNCIL` / `LLM_ROUTE_COMMITTEE` in `server/.env`. If both end up on one provider (for example only one key is set), `/committee` returns `sameFamilyAsCouncil: true` with a note, when the caller passes `council_providers`.
 
@@ -32,6 +33,24 @@ The four council agents run in parallel. `council` and `committee` are routes in
 - `POST /build` returns `{ name, oneLiner, unit, assumptions[{key, low, likely, high, source, note, ref?, flag?}], missing[], competitors[], caveats[] }`.
 
 Errors: 400 bad request · 404 unknown route · 429 over 30 a minute · 502 AI unavailable or unusable (plain message, no provider detail).
+
+## Confidence report (instead of a score)
+
+`POST /confidence` with `{ context, council?, panel?, committee? }` returns a report in words and facts, with **no composite score**. It is pure code (`confidence.js`): the same context always gives the same report, and it needs no AI key.
+
+Five questions, each rated Low / Medium / High (or **Not assessed** when the data was not supplied; a missing voice is never counted as strong):
+
+| Dimension | Asks | Rated from |
+|---|---|---|
+| inputs | How much of this rests on tested numbers? | The engine's evidence share (Low below 40%, High from 70%), with the top drivers that are still guesses |
+| precision | How steady are the simulated odds? | The 95% sampling error of the survival share from the run count (High within 2 points, Medium within 4). This is simulation noise, not forecast accuracy |
+| spread | Does the conclusion hold across futures? | Cash at month 36: High if even the 10th percentile has cash, Medium if only the typical future does, else Low |
+| agreement | Do the council, tornado and committee agree? | Executioner's assumption vs the tornado's top two; committee disagreements; whether the engine held the judge back |
+| market | What real evidence exists about customers and price? | Whether price and market size were tested; a synthetic panel lifts this to Medium at most |
+
+`overall` is the weakest assessed dimension, and it names it. The report also returns `verdictContext` (the engine cap), `whatWouldRaiseIt` (up to four actions, weakest dimension first), `notAssessed` and `limits`. The thresholds are our calibration choices and the report says so. Nothing in it is a single number, on purpose: a number hides which part of the result is weak.
+
+The client's Evidence Score (0 to 100) is used only as an input to the `inputs` dimension. The screens still show it; changing them is a client change, not done here.
 
 ## Rules enforced in code (each has a test)
 
