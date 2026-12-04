@@ -8,6 +8,8 @@ cheap experiments turn guesses into facts and raise the **Evidence Score**. Web 
 
 **Rule:** the AI drafts, researches and explains. It never produces a number that skips the assumption sheet.
 
+Full product and build plan: [`docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`](docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf) · System design: [`docs/system-design.png`](docs/system-design.png)
+
 > **The problem.** Most founders find out their idea doesn't work after the money is spent. A spreadsheet gives one
 > forecast, and that forecast is always wrong. Venvyora shows the whole range of futures, what decides between them,
 > and the cheapest test that would tell you which future you're in.
@@ -70,13 +72,16 @@ cheap experiments turn guesses into facts and raise the **Evidence Score**. Web 
 - **AI containment:** model output must be valid JSON for the expected shape (one retry, then fallback); models have no tools and cannot write results.
 - **Reproducibility:** seeded simulation, so any number in a report can be re-run and checked.
 
-## In progress (after the PS review)
+## Built after the PS review
 
-- Marketing presets and a strategy comparison (lean launch, aggressive marketing, penetration / value / premium price, raise at month 6) on shared seeds.
-- Downturn / Base / Boom market scenarios, a monthly burn bar and a startup-vs-monthly cost breakdown.
-- AI Council: four analyst agents (riskiest assumption, target customer, positioning, pricing), plus a judge agent that writes the investment memo and can never rate a startup above the engine's outcome.
-- Customer panel from a preset persona library, with price questions asked before the price is shown.
-- Verdict "Unproven" when survival is high but the Evidence Score is low.
+- **Strategies:** six presets (lean launch, balanced, aggressive marketing, premium, value, raise at month 6) on the same futures, Downturn / Base / Boom markets, and a recommended plan (the safest one that still grows; the fundraise is never recommended).
+- **Customer panel:** a persona library answers four Van Westendorp price questions before seeing your price; the acceptable range can be applied to the price assumption.
+- **AI Council:** four analysts (Executioner, Customer Microscope, Positioning Forge, Pricing Adversary) and an investment-committee judge whose verdict can never beat the engine's.
+- **Overview:** verdict incl. **Unproven** (high survival, low evidence), P10 / P50 / P90, monthly burn, startup vs running costs, what runs out first, why futures die.
+- **Landing:** a 3D WebGL2 ledger of simulated futures behind the whole page, moved by scroll and by section.
+- New-feature figures come from `client/src/lib/sim/next.js` (contract in [`docs/features/next.md`](docs/features/next.md)); the engine owners replace its internals without changing the screens.
+
+Still from the v2 plan: Bayesian update of ranges from experiments, failure labels from the engine itself, and the Invest / Test first / Pass memo wording.
 
 | Doc | What's in it |
 |---|---|
@@ -109,7 +114,7 @@ Check what's connected at **Settings → System status** in the app.
 
 | Screen | Route | What it does | Without keys |
 |---|---|---|---|
-| Landing | `/` | "Test the idea, *before the money.*" Live mini-app, scroll story (Describe → Source → Stress → Validate), feature bento | ✅ |
+| Landing | `/` | "Test the idea, *before the money.*" 3D futures ledger behind the page, live mini-app, scroll story (Describe → Source → Stress → Validate), feature bento | ✅ |
 | Login | `/login` | Username + password; the left panel streams simulated futures | ✅ demo accounts |
 | Overview | `/app` | Verdict (Viable / Unproven / Risky / Rethink), survival %, cash fan chart with P10/P50/P90, three futures, Evidence Score, monthly burn, where the money goes, what runs out first | ✅ |
 | Customer panel | `/app/panel` | Sample persona panel answers four Van Westendorp price questions before seeing your price → acceptable range, optimal price, try share → apply to the price assumption | ✅ |
