@@ -7,6 +7,8 @@ import { Tornado } from '@/components/venture/charts.jsx'
 import { SHOCKS, monteCarlo } from '@/lib/sim/engine.js'
 import { api } from '@/lib/api.js'
 import { aiContext } from '@/lib/sim/context.js'
+import { failureAnalysis } from '@/lib/sim/next.js'
+import { RunsOutFirst } from '@/components/venture/extra.jsx'
 
 /** Deterministic pre-mortem, used when no AI key is set. Same shape as the AI one. */
 function localPremortem(venture, results, shockRows) {
@@ -34,6 +36,7 @@ export default function Risks() {
     }).sort((a, b) => a.delta - b.delta)
   }, [venture?.assumptions, venture?.levers]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const failures = useMemo(() => (venture ? failureAnalysis(venture) : null), [venture?.assumptions, venture?.levers, venture?.shocks]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!venture || !results) return null
   const mc = results.mc
 
@@ -83,6 +86,25 @@ export default function Risks() {
           </div>
         </Card>
       </div>
+
+      <Card>
+        <CardHead title="What runs out first" meta={`The first limit each of ${failures.runs.toLocaleString('en-IN')} futures hits`} />
+        <RunsOutFirst failures={failures} />
+      </Card>
+      <Card>
+        <CardHead title="Why futures die" meta={failures.dead ? `${failures.dead.toLocaleString('en-IN')} of ${failures.runs.toLocaleString('en-IN')} futures run out of cash` : 'No future runs out of cash'} />
+        {failures.causes.length ? (
+          <ul className="space-y-3">
+            {failures.causes.map((c) => (
+              <li key={c.key}>
+                <div className="flex justify-between text-[13px]"><span>{c.label}</span><span className="num text-ink-3">{pct(c.share)}</span></div>
+                <div className="mt-1.5 h-[5px] rounded-full bg-rule"><div className="h-full rounded-full bg-down/80" style={{ width: pct(c.share) }} /></div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-[13px] text-ink-3">Nothing to explain: every simulated future keeps its cash.</p>}
+        <p className="mt-4 text-[11.5px] text-ink-3">Each failed future is classified from its own path: a competitor shock before it died, a capacity cap first, the reachable market used up, revenue under half of costs, or simply costs outrunning revenue.</p>
+      </Card>
 
       <div className="card-ink silk p-6 xl:col-span-2">
         <div className="flex flex-wrap items-center gap-3">

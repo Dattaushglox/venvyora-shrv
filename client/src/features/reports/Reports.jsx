@@ -99,6 +99,15 @@ export default function Reports() {
           <p className="mt-3 text-[11.5px] text-ink-3">{src}</p>
         </section>
 
+        {venture.committee && (
+          <section className="avoid-break border-b border-rule py-7">
+            <div className="flex items-baseline justify-between"><h2 className="report-h">Investment committee</h2><span className="text-[12px] text-ink-3">AI Council, capped by the simulation</span></div>
+            <p className="mt-3 text-[19px] tracking-[-.015em]">{venture.committee.verdict}</p>
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{venture.committee.memo}</p>
+            {venture.committee.conditions?.length > 0 && <ul className="mt-3 space-y-1 text-[13px]">{venture.committee.conditions.map((c) => <li key={c}>— {c}</li>)}</ul>}
+          </section>
+        )}
+
         <section className="avoid-break border-b border-rule py-7">
           <div className="flex items-baseline justify-between"><h2 className="report-h">Cash over 36 months</h2><span className="text-[12px] text-ink-3">median and 80% range</span></div>
           <div className="mt-3"><FanChart months={mc.months} height={200} /></div>

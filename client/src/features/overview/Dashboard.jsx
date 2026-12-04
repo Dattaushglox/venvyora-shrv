@@ -1,27 +1,31 @@
+import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, FlaskConical, Gauge, Lightbulb, Users, Factory } from 'lucide-react'
 import { Card, CardHead, Badge, Button, Circle, cx } from '@/components/ui/index.jsx'
 import { useVenture, lakh, pct, monthLabel } from '@/lib/venture.jsx'
 import { FanChart, Tornado, EvidenceMeter } from '@/components/venture/charts.jsx'
 import { verdict, riskiest } from '@/lib/sim/explain.js'
+import { verdictOf, burn as burnOf, costBreakdown, failureAnalysis } from '@/lib/sim/next.js'
+import { BurnBar, CostBreakdown, RunsOutFirst } from '@/components/venture/extra.jsx'
 import { EXPERIMENTS } from '@/lib/sim/templates.js'
 
 function Hero({ venture, results }) {
   const v = verdict(results)
+  const vv = verdictOf(results)
   return (
     <div className="card-ink silk flex flex-col p-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[14px] text-white/70">{venture.name}{venture.city && ` · ${venture.city}`}</span>
         {venture.sample && <Badge tone="soft" className="!bg-white/10 !text-white/70 !shadow-none">sample data</Badge>}
-        <Badge tone={v.tone} className="ml-auto">{v.word}</Badge>
+        <Badge tone={vv.tone} className="ml-auto" title={vv.why}>{vv.id}</Badge>
       </div>
       <div className="mt-6 flex items-end gap-4">
         <span className="num text-[76px] leading-[.85] tracking-[-.06em]">{pct(results.mc.survival)}</span>
         <span className="max-w-[24ch] pb-1 text-[14px] leading-snug text-white/70">chance this business never runs out of cash in three years</span>
       </div>
-      <p className="mt-4 text-[13.5px] text-white/60">{v.detail}</p>
+      <p className="mt-4 text-[13.5px] text-white/60">{vv.id === 'Unproven' ? vv.why : v.detail}</p>
       <div className="-mx-2 mt-4 flex-1"><FanChart months={results.mc.months} height={170} dark /></div>
-      <p className="mono mt-2 text-[11px] text-white/40">{results.mc.runs.toLocaleString('en-IN')} simulated futures · 36 months · in-browser engine</p>
+      <p className="mono mt-2 text-[11px] text-white/40">Cash at month 36 · P10 {lakh(results.mc.months[35].p10)} · P50 {lakh(results.mc.months[35].p50)} · P90 {lakh(results.mc.months[35].p90)}</p>
     </div>
   )
 }
@@ -29,7 +33,7 @@ function Hero({ venture, results }) {
 function Scenarios({ results }) {
   return (
     <Card className="flex flex-col">
-      <CardHead title="Three futures" meta="Every assumption at its bad, likely or good end">
+      <CardHead title="Three futures" meta="Every assumption at its bad, likely or good end. The P10–P90 range is in the fan chart.">
         <Link to="/app/simulate" className="text-ink-3 hover:text-ink" aria-label="Open the simulator"><ArrowUpRight size={16} /></Link>
       </CardHead>
       <ul className="flex flex-1 flex-col divide-y divide-rule">
@@ -70,6 +74,32 @@ function Evidence({ venture, results }) {
   )
 }
 
+function NextRow({ venture }) {
+  const key = [venture.assumptions, venture.levers, venture.shocks]
+  const b = useMemo(() => burnOf(venture), key) // eslint-disable-line react-hooks/exhaustive-deps
+  const c = useMemo(() => costBreakdown(venture), key) // eslint-disable-line react-hooks/exhaustive-deps
+  const f = useMemo(() => failureAnalysis(venture), key) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="grid gap-4 xl:grid-cols-3">
+      <Card>
+        <CardHead title="Monthly burn" meta={b.burnMonths ? `Realistic case: burns cash for ${b.burnMonths} month${b.burnMonths > 1 ? 's' : ''}, ${lakh(-b.totalBurn)} in total` : 'Realistic case: never burns cash'} />
+        <BurnBar burn={b} />
+        <p className="mt-3 text-[12.5px] text-ink-3">Worst month: <span className="num text-ink">{lakh(-b.peak)}</span> out{b.lastBurn ? ` · last burning month: ${b.lastBurn}` : ''}</p>
+      </Card>
+      <Card>
+        <CardHead title="Where the money goes" meta="Launch cost against running costs" />
+        <CostBreakdown costs={c} />
+      </Card>
+      <Card>
+        <CardHead title="What runs out first" meta={`Across ${f.runs.toLocaleString('en-IN')} futures`}>
+          <Link to="/app/risks" className="text-ink-3 hover:text-ink" aria-label="Open risks"><ArrowUpRight size={16} /></Link>
+        </CardHead>
+        <RunsOutFirst failures={f} />
+      </Card>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const { venture, results, stale } = useVenture()
   const nav = useNavigate()
@@ -97,6 +127,8 @@ export default function Dashboard() {
           </Card>
         ))}
       </div>
+
+      <NextRow venture={venture} />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>

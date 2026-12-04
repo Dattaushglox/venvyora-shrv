@@ -111,13 +111,15 @@ Check what's connected at **Settings → System status** in the app.
 |---|---|---|---|
 | Landing | `/` | "Test the idea, *before the money.*" Live mini-app, scroll story (Describe → Source → Stress → Validate), feature bento | ✅ |
 | Login | `/login` | Username + password; the left panel streams simulated futures | ✅ demo accounts |
-| Overview | `/app` | Survival %, cash fan chart, three futures, Evidence Score + what to test next, break-even, bottleneck, what kills you | ✅ |
+| Overview | `/app` | Verdict (Viable / Unproven / Risky / Rethink), survival %, cash fan chart with P10/P50/P90, three futures, Evidence Score, monthly burn, where the money goes, what runs out first | ✅ |
+| Customer panel | `/app/panel` | Sample persona panel answers four Van Westendorp price questions before seeing your price → acceptable range, optimal price, try share → apply to the price assumption | ✅ |
 | New idea | `/app/new` | Describe the idea → AI drafts every assumption as a range (falls back to the closest sample) · or open a sample startup | ✅ (sample fallback) |
 | Assumptions | `/app/assumptions` | Editable low / likely / high, source (You · AI guess · Benchmark · Tested · Sample), how much each drives the outcome | ✅ |
 | Simulator | `/app/simulate` | Price, marketing and capital sliders; stress lab (5 shocks); cash range, survival curve, three futures; decision map; recommendations | ✅ |
-| What kills you | `/app/risks` | Tornado (sensitivity), shocks one at a time, capacity bottlenecks, AI pre-mortem | ✅ (pre-mortem from figures) |
+| Strategies | `/app/strategies` | Six strategies on the same futures (common random numbers), Downturn / Base / Boom, recommended plan = safest that still grows, survival-vs-growth chart | ✅ |
+| What kills you | `/app/risks` | Tornado (sensitivity), shocks one at a time, capacity bottlenecks, what runs out first, why futures die, AI pre-mortem | ✅ (pre-mortem from figures) |
 | Validation | `/app/validate` | Riskiest × least-proven assumptions → cheap experiments → record result → range narrows, survival and Evidence Score update | ✅ |
-| Advisor | `/app/assistant` | Streaming chat grounded in the idea + simulation; "grill me like an investor" | needs one LLM key |
+| AI Council | `/app/council` | Executioner, Customer Microscope, Positioning Forge, Pricing Adversary + investment-committee judge, capped by the engine's verdict; cached for samples; memo goes into the investor report | ✅ (live AI needs a key) |
 | Investor report | `/app/reports` | One-page A4 memo + **Download PDF**; optional AI-written summary | ✅ |
 | System status | `/app/settings` | Live check of frontend, API, DB, LLMs, ML | — |
 | Design system | `/app/design` | Live token and component reference | ✅ |

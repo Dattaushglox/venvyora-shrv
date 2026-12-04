@@ -26,7 +26,7 @@ rename or "clean up" anything outside your folders.
 ## 2. Use what exists — don't rebuild it
 
 - UI components: `@/components/ui/index.jsx` (Card, InkCard, CardHead, Button, Circle, Badge, Input, Progress, Stat, Segmented, Avatars, Empty, PageHeader).
-- Venture + simulation: `useVenture()` from `@/lib/venture.jsx` → `{ venture, results, update }`. Engine in `@/lib/sim/` (`analyse`, `monteCarlo`, `scenarios`, `sensitivity`, `decisionMap`). Charts in `@/components/venture/charts.jsx`.
+- Venture + simulation: `useVenture()` from `@/lib/venture.jsx` → `{ venture, results, update }`. Engine in `@/lib/sim/` (`analyse`, `monteCarlo`, `scenarios`, `sensitivity`, `decisionMap`). Charts in `@/components/venture/charts.jsx`. New-feature data (strategies, scenarios, burn, failures, verdict, Van Westendorp, council) only via `@/lib/sim/next.js` — contract in `docs/features/next.md`.
 - Data: any table via `api('/data/<table>')` from `@/lib/api.js`.
 - **The AI never produces a number that skips the assumption sheet.** Ground every AI call in `aiContext(venture, results)` from `@/lib/sim/context.js`.
 - Figures and money: `lakh()`, `pct()`, `fmtValue()` from `@/lib/venture.jsx`.

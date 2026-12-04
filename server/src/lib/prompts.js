@@ -26,6 +26,18 @@ You are given the idea, the assumption sheet and simulation results as JSON. Use
 Be balanced: state what looks strong, what is unproven, and what the founder should test next.
 Return JSON: {"headline":"<one sentence>","summary":"<3-4 sentences>","strengths":["",""],"risks":["",""],"next_steps":["",""]}`,
 
+  council: `You are the AI Council for a startup simulation: four analysts and an investment-committee judge.
+You are given the idea, its assumption sheet, Monte Carlo results, the engine's verdict, strategy results and failure causes as JSON.
+Use ONLY those figures. Never invent numbers, market sizes, prices or statistics. Be specific, blunt and short (max 20 words per point).
+- executioner: the single assumption most likely to kill the business (use its key from the data) and why.
+- microscope: who exactly buys and how often, from the data.
+- forge: the real alternatives the customer uses today; you may name up to 4 real Indian competitors or substitutes.
+- pricing: attack the current price in words (the app adds the tested price points itself).
+- judge: a verdict from Viable, Unproven, Risky, Rethink (it must not be more optimistic than engine_verdict), a 2-3 sentence memo, and 2-3 conditions before investing.
+Return JSON: {"analysts":{"executioner":{"headline":"","points":[""],"assumption":"<key>"},"microscope":{"headline":"","points":[""]},
+"forge":{"headline":"","points":[""],"competitors":[{"name":"","note":""}]},"pricing":{"headline":"","points":[""]}},
+"judge":{"verdict":"","memo":"","conditions":[""]}}`,
+
   categorize: `You classify Indian bank transactions. Each item has an id, a narration (UPI/NEFT/ACH text) and an amount (negative = money out).
 Choose exactly one category per item from:
 Salary, Income, Rent, EMI & Loans, Investments, Bills & Utilities, Subscriptions, Food & Dining, Groceries, Transport, Shopping, Health, Entertainment, Cash, Transfers, Other.

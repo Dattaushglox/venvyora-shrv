@@ -5,7 +5,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowUpRight } from 'lucide-react'
 import Mark from '../../components/Mark.jsx'
 import Device from './Device.jsx'
-import { SheetViz, FanViz, TornadoViz, EvidenceViz, StressViz, RouterViz } from './Diagrams.jsx'
+import FuturesField from './FuturesField.jsx'
+import { SheetViz, FanViz, TornadoViz, EvidenceViz, StressViz, StrategyViz, PanelViz, CouncilViz } from './Diagrams.jsx'
 import { useAuth } from '../../lib/auth.jsx'
 import './landing.css'
 
@@ -26,17 +27,19 @@ function Lines({ lines }) {
 const STEPS = [
   { tag: 'Describe', title: 'Start with a paragraph.', body: 'Who it is for, what you sell, how. The AI drafts every number the business depends on — price, cost to win a customer, repeat rate, capacity — as a range, not a guess dressed up as a fact.' },
   { tag: 'Source', title: 'Every number shows where it came from.', body: 'Your estimate, a benchmark, an AI guess or a tested fact. And beside each one: how much it actually moves the outcome.' },
-  { tag: 'Stress', title: 'Two thousand futures, then the bad ones.', body: 'A Monte Carlo engine runs the business month by month for three years. Switch on a price war, a supply shock or late funding and watch survival move.' },
-  { tag: 'Validate', title: 'Test the guess that matters most.', body: 'Cheap, real experiments for the riskiest assumptions. Enter the result, the range narrows, and your Evidence Score climbs.' },
+  { tag: 'Stress', title: 'Two thousand futures, then the bad ones.', body: 'A Monte Carlo engine runs the business month by month for three years. Switch on a price war or a downturn, compare six strategies on the same futures, and watch survival move.' },
+  { tag: 'Validate', title: 'Test the guess that matters most.', body: 'The AI Council names the assumption that kills you; a cheap real experiment tests it. Enter the result, the range narrows, and your Evidence Score climbs.' },
 ]
 
 const TILES = [
   { viz: SheetViz, size: 'wide', title: 'An assumption sheet you can argue with.', body: 'Every input is low / likely / high with a source. Nothing reaches the results without passing through it — the AI drafts, it never calculates.' },
-  { viz: FanViz, title: 'A range, not one confident line.', body: 'Cash over 36 months across 2,000 simulated futures, with best, realistic and worst cases.' },
-  { viz: TornadoViz, title: 'What kills you, ranked.', body: 'Sensitivity analysis shows which assumption decides survival, so you know what to fix first.' },
-  { viz: StressViz, title: 'A stress lab for bad news.', body: 'Competitor price cuts, supply costs, demand slumps, late funding — alone or together.' },
-  { viz: EvidenceViz, title: 'The Evidence Score.', body: 'How much of your plan rests on tested facts versus guesses. Each experiment moves it.' },
-  { viz: RouterViz, size: 'full', title: 'An advisor that doesn’t go down.', body: 'The advisor, pre-mortem and investor memo route across several AI providers. If one is slow or out, the next one answers — and the simulation keeps working with no AI at all.' },
+  { viz: FanViz, title: 'A range, not one confident line.', body: 'Cash over 36 months across 2,000 simulated futures, with P10, P50 and P90.' },
+  { viz: PanelViz, title: 'Price it before they see your price.', body: 'A customer panel answers four Van Westendorp questions. The curves give the range people accept.' },
+  { viz: TornadoViz, title: 'What kills you, ranked.', body: 'Sensitivity, failure causes and what runs out first: cash, capacity or market.' },
+  { viz: StressViz, title: 'A stress lab for bad news.', body: 'Price wars, supply costs, slumps, late funding, plus Downturn and Boom markets.' },
+  { viz: StrategyViz, size: 'wide', title: 'Six strategies, the same futures.', body: 'Lean, aggressive, premium, value, raise — each runs on identical simulated futures, so the recommended plan wins on the plan, not on luck.' },
+  { viz: EvidenceViz, title: 'The Evidence Score.', body: 'High survival on guesses reads “Unproven”. Each real experiment moves the score.' },
+  { viz: CouncilViz, size: 'full', title: 'AI analysts argue. The simulation keeps score.', body: 'Four AI analysts attack the idea from every side, and an investment committee writes the verdict — never more optimistic than the 2,000 futures allow. It runs across several AI providers, and the sample startups answer instantly from cache.' },
 ]
 
 function useActiveStep(count) {
@@ -75,7 +78,7 @@ export default function Landing() {
         const q = gsap.utils.selector(root)
         gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.5 } })
           .from(q('.vy-hero .vy-line__in'), { yPercent: 115, stagger: 0.12 })
-          .from(q('.vy-hero__sub, .vy-hero__ctas, .vy-hero__meta'), { autoAlpha: 0, y: 18, stagger: 0.08, duration: 1.1 }, '-=1.1')
+          .from(q('.vy-hero__sub, .vy-hero__ctas, .vy-sheet'), { autoAlpha: 0, y: 18, stagger: 0.08, duration: 1.1 }, '-=1.1')
           .from(q('.vy-hero__device'), { autoAlpha: 0, y: 48, duration: 1.4 }, '-=1.15')
           .from(q('.vy-nav'), { autoAlpha: 0, y: -10, duration: 1 }, 0.15)
 
@@ -132,12 +135,13 @@ export default function Landing() {
       <main id="main">
         {/* 1 · hero */}
         <section className="vy-hero" aria-labelledby="hero-title">
+          <FuturesField />
           <div className="vy-hero__copy">
             <h1 id="hero-title" className="vy-display">
               <Lines lines={['Test the idea,', ['before the money.', true]]} />
             </h1>
             <p className="vy-hero__sub">
-              Venvyora turns a startup idea into an assumption sheet, simulates two thousand futures, and tells you which guess to test before you spend real money.
+              Venvyora turns a startup idea into an assumption sheet, simulates two thousand futures, compares six strategies, and tells you which guess to test before you spend real money.
             </p>
             <div className="vy-hero__ctas">
               <Link to={user ? '/app' : '/login'} className="vy-btn vy-btn--primary">
@@ -145,7 +149,6 @@ export default function Landing() {
               </Link>
               <a href="#story" className="vy-btn vy-btn--ghost">See how it works</a>
             </div>
-            <p className="vy-hero__meta"><i /> Live preview — a sample cloud kitchen in Chennai, running on the real engine’s numbers.</p>
           </div>
           <div className="vy-hero__device"><Device auto /></div>
         </section>
