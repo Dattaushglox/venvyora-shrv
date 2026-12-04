@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { pickValues, rng, runPath } from '@/lib/sim/engine.js'
-import { TEMPLATES, fromTemplate } from '@/lib/sim/templates.js'
+import { outcomes } from './outcomes.js'
 
 /*
  * The landing's living background: an endless OMR-style "futures sheet" behind the whole page.
@@ -33,20 +32,7 @@ export const SCENES = {
   end:        { every: 320, run: 420, cam: { rx: 14, rz: 0, sc: 1.08, ty: 0 }, op: 0.34 },
 }
 
-/** Death month of each future, with and without the price war — same draws, so the switch is a fair comparison. */
-function outcomes(n) {
-  const v = fromTemplate(TEMPLATES[0])
-  const r = rng(11)
-  const calm = new Int16Array(n), war = new Int16Array(n)
-  for (let i = 0; i < n; i++) {
-    const vals = pickValues(v.assumptions, r)
-    calm[i] = runPath(vals, { ...v, shocks: [] }).dead ?? 99
-    war[i] = runPath(vals, { ...v, shocks: ['competitor'] }).dead ?? 99
-  }
-  return { calm, war }
-}
-
-export default function FuturesField({ scene = 'hero', war = false, onTally }) {
+export default function Field2D({ scene = 'hero', war = false, onTally }) {
   const wrapRef = useRef(null)
   const canvasRef = useRef(null)
   const api = useRef(null)

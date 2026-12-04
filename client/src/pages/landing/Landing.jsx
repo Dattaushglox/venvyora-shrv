@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowUpRight } from 'lucide-react'
 import Mark from '../../components/Mark.jsx'
 import Device from './Device.jsx'
-import FuturesField from './FuturesField.jsx'
+import LedgerField from './futures/LedgerField.jsx'
 import { SheetViz, FanViz, TornadoViz, EvidenceViz, StressViz, StrategyViz, PanelViz, CouncilViz } from './Diagrams.jsx'
 import { useAuth } from '../../lib/auth.jsx'
 import './landing.css'
@@ -122,7 +122,7 @@ export default function Landing() {
 
   return (
     <div className="vy grain" ref={root}>
-      <FuturesField scene={scene} war={war} onTally={setTally} />
+      <LedgerField scene={scene} war={war} onTally={setTally} />
       <a className="vy-skip" href="#main">Skip to content</a>
 
       <header className={'vy-nav' + (scrolled ? ' is-scrolled' : '')}>

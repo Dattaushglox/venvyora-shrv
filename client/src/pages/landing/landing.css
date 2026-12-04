@@ -307,3 +307,15 @@ html:has(.vy) { scroll-behavior: smooth; scroll-padding-top: 88px; background: v
 .vy-council__judge small { font-size: 11px; color: var(--ink-3); }
 .vy-council__judge b { font-size: 24px; font-weight: 450; letter-spacing: -.03em; color: #d9a65e; }
 .vy-council__judge em { font-style: normal; font-size: 11px; color: var(--ink-3); }
+
+/* ── 3D futures ledger (WebGL2) behind the whole page ── */
+.vy-ledger { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .95; transition: opacity 1.2s var(--ease-out-expo); }
+.vy-ledger canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vy-ledger__shade { /* keeps the copy readable over the moving pages: darker on the left and at the edges */
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgb(11 11 12 / .72) 0%, rgb(11 11 12 / .35) 42%, rgb(11 11 12 / 0) 70%),
+    linear-gradient(180deg, rgb(11 11 12 / .55) 0%, rgb(11 11 12 / 0) 22%, rgb(11 11 12 / 0) 75%, rgb(11 11 12 / .7) 100%);
+}
+.vy-ledger[data-shot='features'] { opacity: .6; }
+.vy-ledger[data-shot='end'] .vy-ledger__shade { background: radial-gradient(70% 60% at 50% 55%, rgb(11 11 12 / .78), rgb(11 11 12 / .25) 80%); }
