@@ -52,8 +52,23 @@ test('on the same seeds, survival in Downturn < Base < Boom', () => {
 test('every shock lowers survival or leaves it equal', () => {
   const m = kitchen()
   const base = monteCarlo({ ...m, capital: { ...m.capital, funding: [{ amount: 500000, month: 5 }] } }, { runs: 1500 }).survival
-  for (const id of Object.keys(SHOCKS)) {
+  for (const id of Object.keys(SHOCKS).filter((x) => x !== 'festive')) { // a festive season is the one shock that helps
     const s = monteCarlo({ ...m, capital: { ...m.capital, funding: [{ amount: 500000, month: 5 }] } }, { runs: 1500, shocks: [id] }).survival
     assert.ok(s <= base + 1e-12, `${id}: ${s} vs ${base}`)
   }
+  assert.ok(monteCarlo(m, { runs: 1500, shocks: ['festive'] }).survival >= monteCarlo(m, { runs: 1500 }).survival - 1e-12)
+})
+
+test('slump and festive are windows: x 0.7 in months 8 to 13, x 1.25 in months 10 and 11, both together x 0.875', () => {
+  const u = (t, s) => mods(t, s).unitsMult
+  assert.deepEqual([7, 8, 13, 14].map((t) => u(t, ['slump'])), [1, 0.7, 0.7, 1])
+  assert.deepEqual([9, 10, 11, 12].map((t) => u(t, ['festive'])), [1, 1.25, 1.25, 1])
+  assert.equal(u(10, ['slump', 'festive']), 0.875)
+  assert.equal(mods(8, ['slump']).demandMult, 0.7)
+  assert.deepEqual(firedShocks(['slump', 'festive'], 36), ['slump', 'festive'])
+})
+test('a slump lowers survival or leaves it equal', () => {
+  const m = kitchen()
+  const base = monteCarlo(m, { runs: 1000 }).survival
+  assert.ok(monteCarlo(m, { runs: 1000, shocks: ['slump'] }).survival <= base + 1e-12)
 })

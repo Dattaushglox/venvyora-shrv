@@ -84,3 +84,35 @@ test('runOne is deterministic and does not mutate the model', () => {
   assert.deepEqual(runOne(m, d), runOne(m, d))
   assert.equal(JSON.stringify(m), copy)
 })
+
+/* ── optional extensions the existing screens need: direct CAC, referrals, payment lag, spend drag, monthly capacity ── */
+const add = (m, ...a) => ({ ...m, assumptions: [...m.assumptions, ...a.map(([key, v, unit = 'x']) => ({ key, label: key, unit, low: v, likely: v, high: v, source: 'your_input' }))] })
+
+test('a `cac` assumption is used as CAC directly: the same CAC as costPerVisitor / conversion changes nothing; a dearer one buys fewer customers', () => {
+  const tight = { ...handModel(), marketing: { monthlySpend: 4000, costPerVisitor: 10, source: 'your_input' } } // marketing is the limit: 4,000 / 20 = 200
+  const base = runOne(tight, {})
+  assert.deepEqual([...runOne(add(tight, ['cac', 20, 'INR']), {}).active], [...base.active])
+  assert.ok(runOne(add(tight, ['cac', 40, 'INR']), {}).active[2] < base.active[2])
+})
+test('`referral` adds new customers per active customer, so a referred business grows faster', () => {
+  const tight = { ...handModel(), marketing: { monthlySpend: 4000, costPerVisitor: 10, source: 'your_input' } }
+  assert.ok(runOne(add(tight, ['referral', 0.2, 'rate']), {}).active[2] > runOne(tight, {}).active[2])
+})
+test('payment lag: cash arrives a month after the sale, revenue is still booked in the month of the sale', () => {
+  const r = runOne({ ...handModel(), paymentLag: 1 }, {})
+  assert.equal(r.revenue[0], 45000)
+  assert.equal(Math.round(r.cash[0]), 60000) // 100,000 - 40,000 costs, nothing received yet
+  assert.equal(Math.round(r.cash[1]), 60000) // + 45,000 received for month 1 - 45,000 costs
+  assert.equal(r.breakEven, 1) // break-even counts booked revenue, not cash
+})
+test('marketing diminishing returns: spending twice the reference spend raises CAC by 2^0.4', () => {
+  const tight = { ...handModel(), marketing: { monthlySpend: 4000, costPerVisitor: 10, source: 'your_input', refSpend: 2000 } }
+  const plain = runOne({ ...tight, marketing: { ...tight.marketing, refSpend: undefined } }, {})
+  const drag = runOne(tight, {})
+  assert.ok(Math.abs(drag.newCustomers[0] / plain.newCustomers[0] - 2 ** -0.4) < 1e-9)
+})
+test('a `capacityMonthly` assumption caps units and customers', () => {
+  const r = runOne(add(handModel(), ['capacityMonthly', 300, 'x']), {})
+  assert.ok(r.active[0] <= 300 + 1e-9)
+  assert.equal(r.bottleneck.limit, 'capacity')
+})

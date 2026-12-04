@@ -10,6 +10,9 @@ export const SHOCKS = {
   fundingDelay: { id: 'fundingDelay', label: 'Funding delayed 6 months', from: 0, detail: 'Every funding month + 6' },
   adCosts: { id: 'adCosts', label: 'Ad costs double', from: 3, detail: 'Cost per visitor x 2 from month 3' },
   commissionRise: { id: 'commissionRise', label: 'Aggregator commission rises', from: 6, detail: 'Commission +5 points from month 6' },
+  // two seasonal shocks the existing screens offer; each has a window (from, to)
+  slump: { id: 'slump', label: 'Demand drops 30% for six months', from: 8, to: 13, detail: 'Months 8 to 13: units sold and new customers x 0.7' },
+  festive: { id: 'festive', label: 'Festive season lifts demand 25%', from: 10, to: 11, detail: 'Months 10 and 11: units sold and new customers x 1.25' },
 }
 
 /** Price factor in a price war: -15% by default; if a rival price is known, match the cheapest rival, but never cut deeper than half. */
@@ -21,14 +24,16 @@ export function priceWarFactor(model, aov) {
 
 export function modifiersAt(t, shockIds, scenarioId, { model, aov }) {
   const sc = scenarioOf(scenarioId)
-  const on = (id) => shockIds.includes(id) && t >= SHOCKS[id].from
+  const on = (id) => shockIds.includes(id) && t >= SHOCKS[id].from && (SHOCKS[id].to === undefined || t <= SHOCKS[id].to)
+  const season = (on('slump') ? 0.7 : 1) * (on('festive') ? 1.25 : 1)
   return {
     aovMult: on('priceWar') ? priceWarFactor(model, aov) : 1,
     churnAdd: on('priceWar') ? 0.03 : 0,
     varMult: (on('supplyCost') ? 1.3 : 1) * sc.supply,
     cpvMult: on('adCosts') ? 2 : 1,
     commissionAdd: on('commissionRise') ? 0.05 : 0,
-    demandMult: sc.demand,
+    demandMult: sc.demand * season,
+    unitsMult: season,
     cacMult: sc.cac,
   }
 }

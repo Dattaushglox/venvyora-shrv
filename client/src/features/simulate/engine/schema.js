@@ -18,7 +18,7 @@ import { z } from 'zod'
 export const SOURCES = ['evidence', 'your_input', 'benchmark', 'ai_guess']
 export const TEMPLATES = ['local_b2c', 'd2c', 'b2b_saas']
 export const SCENARIO_IDS = ['downturn', 'base', 'boom']
-export const SHOCK_IDS = ['priceWar', 'supplyCost', 'fundingDelay', 'adCosts', 'commissionRise']
+export const SHOCK_IDS = ['priceWar', 'supplyCost', 'fundingDelay', 'adCosts', 'commissionRise', 'slump', 'festive']
 
 /** Assumptions every model of a template must carry. Capacity is a top-level block and is checked separately. */
 export const REQUIRED_KEYS = {
@@ -69,7 +69,7 @@ export const BusinessModel = z
       founderCash: z.number().min(0),
       funding: z.array(z.object({ amount: z.number().min(0), month: z.number().int().min(0).max(60) })),
     }),
-    marketing: z.object({ monthlySpend: z.number().min(0), costPerVisitor: z.number().positive(), source: Source }),
+    marketing: z.object({ monthlySpend: z.number().min(0), costPerVisitor: z.number().positive(), source: Source, refSpend: z.number().positive().optional() }),
     assumptions: z.array(Assumption).min(1),
     capacity: z.object({ unitsPerDay: z.number().positive().nullable(), source: Source }),
     competitors: z.array(Competitor).default([]),
@@ -81,6 +81,7 @@ export const BusinessModel = z
     strategies: z.array(z.any()).default([]),
     committee: z.any().optional(),
     bass: z.object({ p: z.number().positive(), q: z.number().min(0), replenish: z.boolean().optional() }).optional(), // innovators and imitators; defaults p = 0.03, q = 0.38; replenish lets churned customers rejoin the pool
+    paymentLag: z.number().int().min(0).max(6).optional(), // months between a sale and its cash
     elasticity: z.number().min(0).max(6).optional(), // price sensitivity when no panel exists; default 1.5
   })
   .superRefine((m, ctx) => {

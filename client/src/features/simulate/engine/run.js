@@ -46,8 +46,11 @@ export function runOne(model, draws, ctx = {}) {
   const priceMult = pol.price ? pol.price / aovLikely : pol.priceMultiplier ?? 1
   const demandPrice = demandAt(model.panel, model.elasticity ?? DEFAULT_ELASTICITY, priceMult, aovLikely * priceMult)
   const marketing = model.marketing.monthlySpend * (pol.marketingMultiplier ?? 1)
+  // optional: each extra rupee of marketing reaches a slightly less likely buyer (CAC x (spend / refSpend)^0.4)
+  const spendDrag = model.marketing.refSpend && marketing > 0 ? (marketing / model.marketing.refSpend) ** 0.4 : 1
   const trial = model.panel?.status === 'ok' && Number.isFinite(model.panel.trialShare) ? model.panel.trialShare : Number.isFinite(v.trialShare) ? v.trialShare : DEFAULT_TRIAL_SHARE
-  const capMonthly = model.capacity.unitsPerDay ? model.capacity.unitsPerDay * 30 : Infinity
+  // capacity: a `capacityMonthly` assumption (units a month, with a range) wins over the top-level units per day
+  const capMonthly = Number.isFinite(v.capacityMonthly) ? v.capacityMonthly : model.capacity.unitsPerDay ? model.capacity.unitsPerDay * 30 : Infinity
   const capCustomers = capMonthly / eco.orders
   const lag = Math.round(v.salesCycle ?? 0)
 
@@ -55,8 +58,10 @@ export function runOne(model, draws, ctx = {}) {
   const events = [...model.capital.funding.filter((f) => f.amount > 0), ...(pol.extraFunding ?? [])].map((f) => ({ amount: f.amount, month: f.month + delay }))
   let cash = model.capital.founderCash - eco.setup + events.filter((e) => e.month <= 0).reduce((s, e) => s + e.amount, 0)
 
+  const payLag = Math.max(0, Math.round(model.paymentLag ?? 0)) // months between a sale and its cash
+  const receivables = Array(payLag).fill(0)
   const A = () => new Float64Array(H)
-  const out = { cash: A(), revenue: A(), costs: A(), profit: A(), active: A(), newCustomers: A(), variable: A(), fixed: A(), marketing: A() }
+  const out = { cash: A(), revenue: A(), costs: A(), profit: A(), active: A(), newCustomers: A(), variable: A(), fixed: A(), marketing: A(), units: A(), demand: A() }
   let active = 0, failedAt = null, negativeAt = null, breakEven = null, streak = 0, bottleneck = null
   let churnMax = v.churn, aovFactorMin = 1
 
@@ -70,8 +75,11 @@ export function runOne(model, draws, ctx = {}) {
     const retainedPre = active * (1 - clamp(v.churn + mods.churnAdd, 0, 1))
     // the plan's formula counts each adopter once, so churned customers never return. With bass.replenish they rejoin the pool (an opt-in improvement).
     const adopters = (model.bass?.replenish ? Math.max(0, v.reachableMarket * trial - retainedPre) * (dF / Math.max(1 - bassF(ts - 1, p, q), 1e-9)) : v.reachableMarket * trial * dF) * mods.demandMult * demandPrice
-    const cac = ((model.marketing.costPerVisitor * mods.cpvMult) / clamp(v.conversion, 1e-6, 1)) * mods.cacMult
-    const bought = marketing / cac + eco.organic
+    // CAC is costPerVisitor / conversion (the plan), unless the sheet carries a `cac` assumption directly
+    const baseCac = Number.isFinite(v.cac) ? v.cac * mods.cpvMult : (model.marketing.costPerVisitor * mods.cpvMult) / clamp(v.conversion, 1e-6, 1)
+    const cac = baseCac * mods.cacMult * spendDrag
+    // optional `referral`: new customers a month per active customer, on top of what marketing and organic bring
+    const bought = marketing / cac + eco.organic + (Number.isFinite(v.referral) ? v.referral * active : 0)
     const wanted = Math.min(adopters, bought)
     const churn = clamp(v.churn + mods.churnAdd, 0, 1)
     const retained = active * (1 - churn)
@@ -83,15 +91,17 @@ export function runOne(model, draws, ctx = {}) {
     }
     active = retained + added
 
-    const units = active * eco.orders
+    const demand = active * eco.orders * mods.unitsMult
+    const units = Math.min(demand, capMonthly)
     const revenue = units * v.aov * mods.aovMult * priceMult * (1 - clamp(eco.commission + mods.commissionAdd, 0, 1)) * eco.keep
     const variable = units * eco.variable * mods.varMult
     const costs = variable + eco.fixed + marketing
     const due = events.filter((e) => e.month === t).reduce((s, e) => s + e.amount, 0)
-    cash += revenue - costs + due
+    receivables.push(revenue)
+    cash += receivables.shift() - costs + due
 
     out.cash[i] = cash; out.revenue[i] = revenue; out.costs[i] = costs; out.profit[i] = revenue - costs
-    out.active[i] = active; out.newCustomers[i] = added; out.variable[i] = variable; out.fixed[i] = eco.fixed; out.marketing[i] = marketing
+    out.active[i] = active; out.newCustomers[i] = added; out.variable[i] = variable; out.fixed[i] = eco.fixed; out.marketing[i] = marketing; out.units[i] = units; out.demand[i] = demand
     churnMax = Math.max(churnMax, churn)
     aovFactorMin = Math.min(aovFactorMin, mods.aovMult)
 
