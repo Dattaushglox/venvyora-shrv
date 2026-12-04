@@ -251,7 +251,7 @@ export function cleanAssumption(key, [a, b, c], note, pack) {
     }
   }
   const out = { key, low: round(low, 4), likely: round(likely, 4), high: round(high, 4), source, note }
-  if (band && source === 'benchmark') out.ref = band.source
+  if (band && source === 'benchmark') Object.assign(out, { ref: band.source, ...(band.url ? { url: band.url } : {}) })
   if (clamped) Object.assign(out, { clamped: true, original: { low: round(asked[0], 4), likely: round(asked[1], 4), high: round(asked[2], 4) } })
   if (flag) out.flag = flag
   return out

@@ -1,14 +1,53 @@
 {
   "template": "saas",
   "name": "B2B SaaS: clinic booking software",
-  "note": "Values copied from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Benchmark sources). Monthly churn is DERIVED from the annual figures: 1 - (1 - annual)^(1/12). `url` is null until someone copies the link from the PDF.",
+  "note": "Every value has a source link, checked on 2026-12-05. Monthly churn is DERIVED from annual figures: 1 - (1 - annual)^(1/12). A range is applied to the AI's draft for that assumption (see agents.js); facts are context only.",
+  "checked": "2026-12-05",
   "ranges": {
-    "churn": { "low": 0.011, "high": 0.015, "strict": false, "unit": "fraction per month", "source": "Lighter Capital 2025 benchmarks, via Orb summary", "reliability": "High (but not India or small-clinic specific)", "url": null, "note": "Annual revenue churn 12.5% gives 1.1% a month; annual customer churn 16.25% gives 1.5% a month. Small-clinic SaaS usually churns more, so values above are flagged, not clamped." }
+    "churn": {
+      "low": 0.008,
+      "high": 0.026,
+      "strict": false,
+      "unit": "fraction of customers per month",
+      "source": "Lighter Capital, 2025 B2B SaaS startup benchmarks (155 private startups), via Orb's summary",
+      "reliability": "High (but not India or small-clinic specific)",
+      "url": "https://www.withorb.com/blog/saas-churn-statistics",
+      "checked": "2026-12-05",
+      "note": "Annual customer churn 9.35% (25th percentile), 16.25% (median), 27.25% (75th): 0.8%, 1.5% and 2.6% a month. Small-clinic SaaS can churn more, so values above are flagged, not clamped."
+    },
+    "platformFee": {
+      "low": 0.016,
+      "high": 0.025,
+      "strict": false,
+      "unit": "fraction of payment value",
+      "source": "Razorpay, cheapest payment gateway for a D2C brand in India",
+      "reliability": "High (published rate cards)",
+      "url": "https://razorpay.com/blog/cheapest-payment-gateway-for-a-d2c-brand-in-india/",
+      "checked": "2026-12-05",
+      "note": "Standard domestic gateway rates in India run 1.6% to 2.5% by payment mode; GST of 18% applies on top of the fee."
+    }
   },
   "facts": [
-    { "label": "Annual growth, median", "value": "28.3% in 2025, down from 47.3%", "source": "Lighter Capital", "reliability": "High" },
-    { "label": "CAC payback", "value": "11 months median for ACV under $5,000; 18 to 24 months acceptable early", "source": "Digital Applied citing Benchmarkit 2026; re:cap benchmarks", "reliability": "Medium to high" },
-    { "label": "Burn multiple bands", "value": "under 1x amazing, 1 to 1.5x great, 1.5 to 2x good, 2 to 3x suspect", "source": "Runway, Sacks framework", "reliability": "High (widely used)" },
-    { "label": "Growth vs retention", "value": "high NRR and short payback: 71% growth; low NRR and long payback: 10%", "source": "Kyle Poyar, 2025 SaaS Benchmarks", "reliability": "High (800 companies)" }
+    {
+      "label": "Annual growth, median",
+      "value": "28.3% in the 2025 benchmark, down from 47.3%",
+      "source": "Lighter Capital, 2025 B2B SaaS startup benchmarks",
+      "reliability": "High",
+      "url": "https://www.lightercapital.com/blog/2025-b2b-saas-startup-benchmarks"
+    },
+    {
+      "label": "CAC payback",
+      "value": "11 months median below $5,000 ACV; 16 months across all B2B SaaS (calendar 2025)",
+      "source": "Digital Applied citing Benchmarkit 2026 (198 companies)",
+      "reliability": "Medium to high",
+      "url": "https://www.digitalapplied.com/blog/saas-marketing-statistics-2026-data-points-trends"
+    },
+    {
+      "label": "Growth vs retention",
+      "value": "high NRR and short CAC payback: 71% average growth; low NRR and long payback: 10%",
+      "source": "Kyle Poyar and High Alpha, 2025 SaaS Benchmarks (800+ companies)",
+      "reliability": "High",
+      "url": "https://www.growthunhinged.com/p/2025-saas-benchmarks-report"
+    }
   ]
 }

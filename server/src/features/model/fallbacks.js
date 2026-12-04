@@ -97,7 +97,7 @@ export function buildFallback(request, note) {
     if (band?.strict) {
       const [low, likely, high] = [s.low, s.likely, s.high].map((v) => clamp(v, band.low, band.high))
       const moved = low !== s.low || likely !== s.likely || high !== s.high
-      const out = { key: s.key, low, likely, high, source: 'benchmark', ref: band.source, note: band.note ?? '' }
+      const out = { key: s.key, low, likely, high, source: 'benchmark', ref: band.source, ...(band.url ? { url: band.url } : {}), note: band.note ?? '' }
       if (moved) Object.assign(out, { clamped: true, original: { low: s.low, likely: s.likely, high: s.high }, flag: 'clamped to benchmark' })
       return out
     }

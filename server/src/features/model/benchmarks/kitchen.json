@@ -1,16 +1,60 @@
 {
   "template": "kitchen",
   "name": "Local B2C: cloud kitchen",
-  "note": "Values copied from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Benchmark sources). `url` is null until someone copies the link from the PDF. Reliability is the plan's own rating.",
+  "note": "Every value has a source link, checked on 2026-12-05. A range is applied to the AI's draft for that assumption (see agents.js); facts are shown to the AI and the founder as context only. Vendor blogs are marked by reliability.",
+  "checked": "2026-12-05",
   "ranges": {
-    "platformFee": { "low": 0.2, "high": 0.3, "strict": true, "unit": "fraction of order value", "source": "Petpooja cloud kitchen guide", "reliability": "Medium (POS vendor)", "url": null, "note": "Aggregator commission 20% to 30% per order; 18% GST is charged on top of the commission." },
-    "startupCost": { "low": 1000000, "high": 1500000, "strict": false, "unit": "INR, one-off", "source": "Petpooja, start a cloud kitchen 2026", "reliability": "Medium", "url": null, "note": "Setup cost 10 to 15 lakh; live in 30 to 45 days." }
+    "platformFee": {
+      "low": 0.18,
+      "high": 0.3,
+      "strict": true,
+      "unit": "fraction of order value",
+      "source": "Petpooja, cloud kitchen profitability calculator",
+      "reliability": "Medium (POS vendor, 1 lakh+ outlets)",
+      "url": "https://blog.petpooja.com/free-tools/cloud-kitchen-profitability-calculator-free/",
+      "checked": "2026-12-05",
+      "note": "Swiggy and Zomato typically charge 18% to 30% commission per order; 18% GST is charged on the commission. The AI's draft is clamped into this band. A newcomer quoted 30% to 35% should type their own rate: the founder's number is tagged as theirs and is never clamped."
+    },
+    "startupCost": {
+      "low": 1000000,
+      "high": 1500000,
+      "strict": false,
+      "unit": "INR, one-off",
+      "source": "Petpooja, How to start a profitable cloud kitchen in India (2026)",
+      "reliability": "Medium (cites Kouzina FoodTech 2025 cost breakdown)",
+      "url": "https://blog.petpooja.com/growth-scaling/start-profitable-cloud-kitchen-india/",
+      "checked": "2026-12-05",
+      "note": "About ₹10 to 15 lakh for a single-brand metro kitchen, live in 30 to 45 days. Home kitchens start far lower, so values outside are flagged, not clamped."
+    }
   },
   "facts": [
-    { "label": "Food cost", "value": "about 30% to 32% of order value", "source": "Petpooja guide", "reliability": "Medium" },
-    { "label": "Packaging", "value": "about ₹14 per order (example)", "source": "Petpooja guide", "reliability": "Medium" },
-    { "label": "Net margin, well run", "value": "15% to 25%", "source": "Petpooja calculator", "reliability": "Medium" },
-    { "label": "First-year shutdown rate", "value": "25% to 30%; about 50% unprofitable in big metros", "source": "Petpooja citing BBFT 2024 and NRAI", "reliability": "Medium (secondary citation)" },
-    { "label": "Listed restaurant peers, net margin", "value": "9.37% (US listed, Jan 2026). Sanity check only", "source": "Damodaran, NYU Stern", "reliability": "High, but US data" }
+    {
+      "label": "Food cost",
+      "value": "28% to 35% of order value for a cloud kitchen",
+      "source": "Petpooja, Swiggy and Zomato commission calculator",
+      "reliability": "Medium",
+      "url": "https://blog.petpooja.com/free-tools/swiggy-zomato-commission-calculator-free/"
+    },
+    {
+      "label": "Net margin, well run",
+      "value": "15% to 25% (cloud kitchen) vs 5% to 15% dine-in",
+      "source": "Petpooja, start a cloud kitchen 2026",
+      "reliability": "Medium",
+      "url": "https://blog.petpooja.com/growth-scaling/start-profitable-cloud-kitchen-india/"
+    },
+    {
+      "label": "First-year shutdown rate",
+      "value": "25% to 30% of Indian cloud kitchens close within year one",
+      "source": "Petpooja citing BBFT 2024",
+      "reliability": "Medium (secondary citation)",
+      "url": "https://blog.petpooja.com/operations-workflows/why-cloud-kitchens-shutting-down/"
+    },
+    {
+      "label": "Listed restaurant peers, net margin",
+      "value": "9.37% net, 13.79% pre-tax operating (64 US-listed firms, Jan 2026). Sanity check only",
+      "source": "Aswath Damodaran, NYU Stern, revenue multiples and margins by sector",
+      "reliability": "High, but US data",
+      "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/psdata.html"
+    }
   ]
 }

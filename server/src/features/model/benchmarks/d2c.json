@@ -1,16 +1,56 @@
 {
   "template": "d2c",
   "name": "D2C product: millet snacks, skincare",
-  "note": "Values copied from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Benchmark sources). `url` is null until someone copies the link from the PDF.",
+  "note": "Every value has a source link, checked on 2026-12-05. A range is applied to the AI's draft for that assumption (see agents.js); facts are context only.",
+  "checked": "2026-12-05",
   "ranges": {
-    "cac": { "low": 85, "high": 650, "strict": false, "unit": "INR per new customer", "source": "ClickPost citing Growww Tech, State of Indian D2C 2026", "reliability": "Medium", "url": null, "note": "Organic ₹85, Meta ₹502, Google ₹650 per new customer. Paid acquisition above ₹650 is possible, so values outside are flagged, not clamped." }
+    "cac": {
+      "low": 85,
+      "high": 650,
+      "strict": false,
+      "unit": "INR per new customer",
+      "source": "ClickPost citing Growww Tech, State of Indian D2C 2026 (200+ brands)",
+      "reliability": "Medium",
+      "url": "https://www.clickpost.ai/blog/d2c-customer-acquisition-cost-india",
+      "checked": "2026-12-05",
+      "note": "Organic ₹85, Meta ₹502, Google ₹650 per new customer. Counting only delivered buyers adds about a third, so values above are flagged, not clamped."
+    }
   },
   "facts": [
-    { "label": "Return to origin (RTO)", "value": "COD 37.5%, prepaid 5.3%", "source": "ClickPost", "reliability": "Medium" },
-    { "label": "RTO at festive peak", "value": "39.2%, 21% after fixes", "source": "Unicommerce D2C report, April 2026", "reliability": "High (6,000+ brands)" },
-    { "label": "Payment gateway fees", "value": "1.8% to 2.5%", "source": "Base, D2C contribution margins", "reliability": "Medium" },
-    { "label": "Gross margin investors expect", "value": "55% to 75%", "source": "Base", "reliability": "Low to medium" },
-    { "label": "LTV:CAC and payback", "value": "target 3:1; payback under 12 months", "source": "Razorpay on CAC", "reliability": "Medium" },
-    { "label": "Scale reality", "value": "60% to 65% of Indian D2C brands stay in the ₹1 to 50 crore band", "source": "Entrepreneur India on DSG Consumer Partners", "reliability": "Medium to high" }
+    {
+      "label": "Return to origin (RTO)",
+      "value": "COD 37.51%, prepaid 5.28% (FY2026 D2C network)",
+      "source": "ClickPost, ecommerce RTO statistics India",
+      "reliability": "Medium (logistics network data)",
+      "url": "https://www.clickpost.ai/blog/ecommerce-rto-statistics-india"
+    },
+    {
+      "label": "RTO at festive peak",
+      "value": "about 39% in Nov 2025, about 21% by Feb 2026 for brands that fixed operations",
+      "source": "Unicommerce, India D2C report April 2026 (6,000+ brands, 410M+ shipments)",
+      "reliability": "High",
+      "url": "https://unicommerce.com/india-d2c-report-2026-april/"
+    },
+    {
+      "label": "Payment gateway fees",
+      "value": "1.8% to 2.5% of order value",
+      "source": "Base, contribution margin D2C benchmarks by category",
+      "reliability": "Medium",
+      "url": "https://base.com/en-IN/blog/?p=19327"
+    },
+    {
+      "label": "Standard gateway rate",
+      "value": "2% plus 18% GST (2.36% effective) on most domestic payments",
+      "source": "Razorpay, payment gateway pricing explained",
+      "reliability": "High (vendor's own rate card)",
+      "url": "https://razorpay.com/blog/razorpay-payment-gateway-pricing-explained/"
+    },
+    {
+      "label": "Scale reality",
+      "value": "60% to 65% of Indian D2C brands stay in the ₹1 to 50 crore revenue band",
+      "source": "Entrepreneur India on the DSG Consumer Partners, Meta and Viralmint report (100+ founders)",
+      "reliability": "Medium to high",
+      "url": "https://india.entrepreneur.com/news-and-trends/why-most-indian-d2c-brands-fail-to-cross-inr-100-crore-mark/500862"
+    }
   ]
 }

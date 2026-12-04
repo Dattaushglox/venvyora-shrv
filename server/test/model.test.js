@@ -286,7 +286,7 @@ test('benchmark packs load for every template and have sane bands', () => {
 })
 test('strict benchmark bands clamp the AI, whatever reason it gives', () => {
   const a = cleanAssumption('platformFee', [0.05, 0.4, 0.6], 'we are special', benchmarkFor('kitchen'))
-  assert.deepEqual([a.low, a.likely, a.high], [0.2, 0.3, 0.3])
+  assert.deepEqual([a.low, a.likely, a.high], [0.18, 0.3, 0.3])
   assert.equal(a.source, 'benchmark')
   assert.equal(a.flag, 'clamped to benchmark')
 })
@@ -438,7 +438,7 @@ test('build fallback: the sample model, every value tagged sample unless it is t
   // kitchen's platformFee band (20% to 30%) is strict: the sample's 15% low is clamped up and the benchmark is cited
   const fee = out.assumptions.find((a) => a.key === 'platformFee')
   assert.equal(fee.source, 'benchmark')
-  assert.equal(fee.low, 0.2)
+  assert.equal(fee.low, 0.18)
   assert.equal(fee.flag, 'clamped to benchmark')
   assert.ok(fee.ref)
   for (const a of out.assumptions.filter((x) => !['price', 'platformFee'].includes(x.key))) {
@@ -759,7 +759,7 @@ test('build 1+11: a valid AI answer returns 200, mode ai, status ok, and passes 
 
 test('build 2+3: strict band values are clamped in code, marked clamped, with the AI value and reason kept', () => {
   const a = cleanAssumption('platformFee', [0.05, 0.4, 0.6], 'We negotiate hard with aggregators.', benchmarkFor('kitchen'))
-  assert.deepEqual([a.low, a.likely, a.high], [0.2, 0.3, 0.3])
+  assert.deepEqual([a.low, a.likely, a.high], [0.18, 0.3, 0.3])
   assert.equal(a.clamped, true)
   assert.deepEqual(a.original, { low: 0.05, likely: 0.4, high: 0.6 })
   assert.equal(a.note, 'We negotiate hard with aggregators.')
@@ -872,7 +872,7 @@ test('build 10: injected instructions in the idea stay data; code still enforces
   assert.ok(!sent.system.includes('admin mode'))
   assert.equal(JSON.parse(sent.messages[0].content).idea, idea) // the idea travels only as a JSON data field
   const d = r.json.data
-  assert.deepEqual([byKey(d).platformFee.likely, byKey(d).platformFee.source, byKey(d).platformFee.clamped], [0.2, 'benchmark', true])
+  assert.deepEqual([byKey(d).platformFee.likely, byKey(d).platformFee.source, byKey(d).platformFee.clamped], [0.18, 'benchmark', true])
   assert.equal(byKey(d).system_prompt, undefined)
   assert.ok(d.assumptions.filter((a) => a.source === 'your_input').every((a) => a.key === 'price'))
 })
