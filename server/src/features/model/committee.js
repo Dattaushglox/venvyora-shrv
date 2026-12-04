@@ -14,5 +14,10 @@ export function capVerdict(modelVerdict, outcomeClass) {
   return { verdict, max, capped: verdict !== modelVerdict }
 }
 
-/** True when two calls were served by the same provider, which the memo must say (the plan wants a different model family). */
-export const sameFamily = (a, b) => Boolean(a && b && a === b)
+import { familyOf } from './routes.js'
+
+/**
+ * True when two calls came from the same model family, which the memo must say (the plan wants a different family).
+ * Takes "provider" or "provider:model"; Gemini on AI Studio and Gemini on Vertex count as one family.
+ */
+export const sameFamily = (a, b) => Boolean(a && b && familyOf(a) === familyOf(b))

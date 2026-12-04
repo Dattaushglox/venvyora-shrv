@@ -1,151 +1,167 @@
 /*
- * Venvyora model agents (v2 plan, stream B) — mounted at /api/model.
+ * Venvyora model feature (v2 plan, Stream B). Mounted at /api/model by server/src/index.js.
+ * Contract, with an example of every request and response: docs/features/model.md. Schemas: contract.js.
  *
- *   GET  /meta          the agents, the model route each uses and their exact system prompts
- *   POST /build         F1   { idea, city, template, price?, capital?, marketing?, team? }
- *   POST /council       F2   { context, template }                    four analysts in parallel
- *   POST /panel         F8   { context, template, profiles? }         20 synthetic buyers, two-step interviews
- *   POST /experiments   F9   { context, targets? }                     three cheap tests for the riskiest assumptions
- *   POST /committee     F10  { context, council?, panel?, council_providers? }   verdict capped by context.outcome_class
- *   POST /decide        { context, council?, panel?, committee? }   final decision engine: weighs the agents' votes, applies hard rules, writes the prediction report (pure code)
- *   POST /predict       { context, template }                       runs council, panel and committee best-effort, then decides: one call, one prediction report
- *   POST /confidence    { context, council?, panel?, committee? }   confidence report in words and facts, no score; pure code, no AI call
+ *   POST /build         F1   { idea, template, city?, price?, capital?, marketing?, team? }      -> assumption sheet
+ *   POST /council       F2   { context, template? }                                             -> four analysts in parallel
+ *   POST /panel         F8   { context, template?, profiles? }                                  -> synthetic buyers, Van Westendorp
+ *   POST /experiments   F9   { context, targets? }                                              -> three cheap tests
+ *   POST /committee     F10  { context, council?, panel?, council_providers? }                  -> verdict capped by the engine
+ *   POST /decide             { context, council?, panel?, committee? }    final decision engine: weighs the agents' votes, hard rules, prediction report (pure code)
+ *   POST /predict            { context, template }                         council, panel and committee best-effort, then decide: one call, one report
+ *   POST /confidence         { context, council?, panel?, committee? }    confidence report in words; pure code, no AI
+ *   GET  /meta               the agents, their model routes and their exact system prompts
  *
- * `context` is the client's aiContext(venture, results) plus outcome_class (Fragile | Unproven | Viable | Resilient).
- * No tools, no loops, no memory: each agent is one prompt in, one validated answer out. See docs/features/model.md.
+ * `context` is the client's aiContext(venture, results) plus engine_verdict or outcome_class (`input` is accepted too).
+ * Every AI route works without a key: on a missing or unusable AI it answers 200, same shape, mode "fallback", with a note.
+ * Auth: requireAuth (in demo mode, with no Supabase env, it lets requests through as the demo user).
+ * Rate: core's /api/ai limiter does not cover /api/model, so this router has its own (30 a minute per client).
  */
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { completeJSON } from '../../lib/llm.js'
 import { supabaseAdmin } from '../../lib/supabase.js'
 import { requireAuth } from '../../middleware/auth.js'
-import { AgentError, cleanContext, deepClean, founderPrice, normTemplate, num, str } from './validate.js'
-import { buildRequest } from './schemas.js'
+import { AgentError, cleanContext, deepClean, founderPrice, str } from './validate.js'
 import { COUNCIL, builder, committee, experiments, rankTargets } from './agents.js'
 import { callAgent, publicError, PROMPT_VERSION } from './run.js'
-import { runCouncil } from './council.js'
+import { legacyView, runCouncil } from './council.js'
 import { runPanel } from './panel.js'
 import { sameFamily } from './committee.js'
 import { confidenceReport } from './confidence.js'
 import { decide } from './decide.js'
-
-const router = Router()
-router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Wait a minute and try again.' } }))
-
-const complete = (opts) => completeJSON(opts)
+import { buildFallback, committeeFallback, councilFallback, experimentsFallback, fallbackNote } from './fallbacks.js'
+import { BuildIn, BuildOut, CommitteeIn, CommitteeOut, CouncilIn, CouncilOut, ExperimentsIn, ExperimentsOut, PanelIn, PanelOut, templateFrom } from './contract.js'
+import { validated } from './http.js'
 
 /** One row per agent call in ai_logs, like /api/ai does. A failed insert never affects the response. */
-const audit = (req) => (m) =>
+const auditToSupabase = (req) => (m) =>
   supabaseAdmin?.from('ai_logs')
     .insert({ user_id: req.user?.id ?? null, task: `agent:${m.agent}`, provider: m.provider, model: m.model, latency_ms: m.ms })
     .then(() => {}, () => {})
 
-const fail = (res, e) => {
-  if (!(e instanceof AgentError)) console.error('[model]', e.message)
-  res.status(e.status || 502).json({ error: publicError(e) })
+/** Logs why the AI path failed (server side only) and returns the note the founder sees. */
+const fellBack = (task, e) => {
+  console.warn(`[model] ${task}: using the non-AI fallback.`, e?.message)
+  return fallbackNote(task)
 }
+/** A bad request is never hidden behind a fallback. */
+const rethrowBadRequest = (e) => { if (e instanceof AgentError && e.status === 400) throw e }
 
-const templateOf = (body) => {
-  const t = normTemplate(str(body?.template, 20))
-  if (!t) throw new AgentError('template must be one of kitchen, d2c, saas (or local_b2c, b2b_saas).', 400)
-  return t
-}
+/**
+ * @param complete  ({ task, system, messages, ... }) => { data, meta }   default: completeJSON from server/src/lib/llm.js
+ * @param audit     (req) => (meta) => void                                default: insert into ai_logs when Supabase is set
+ */
+export function createRouter({ complete = (opts) => completeJSON(opts), audit = auditToSupabase } = {}) {
+  const router = Router()
+  router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Wait a minute and try again.' } }))
 
-router.get('/meta', (_req, res) =>
-  res.json({
-    prompt_version: PROMPT_VERSION,
-    pipeline: 'build -> (council: four analysts in parallel) -> panel -> simulation -> experiments -> committee. The committee verdict is capped by the engine outcome class.',
-    agents: [builder, ...COUNCIL, experiments, committee].map(({ id, name, task, system }) => ({ id, name, route: task, system })),
-  })
-)
-
-router.post('/build', requireAuth, async (req, res) => {
-  try {
-    const parsed = buildRequest.safeParse(req.body)
-    if (!parsed.success) throw new AgentError(parsed.error.issues[0].message, 400)
-    const request = { ...parsed.data, template: templateOf(req.body) }
-    const { out, meta } = await callAgent(builder, request, { complete })
-    audit(req)(meta)
-    res.json({ data: out, meta })
-  } catch (e) { fail(res, e) }
-})
-
-router.post('/council', requireAuth, async (req, res) => {
-  try {
-    const ctx = cleanContext(req.body)
-    res.json({ data: await runCouncil(ctx, templateOf(req.body), { complete, log: audit(req) }) })
-  } catch (e) { fail(res, e) }
-})
-
-router.post('/panel', requireAuth, async (req, res) => {
-  try {
-    const ctx = cleanContext(req.body)
-    const template = templateOf(req.body)
-    const profiles = Array.isArray(req.body.profiles)
-      ? req.body.profiles.slice(0, 12).map((p) => ({ id: str(p?.id, 60), weight: num(p?.weight) })).filter((p) => p.id && p.weight > 0)
-      : undefined
-    res.json({ data: await runPanel(ctx, founderPrice(ctx), { template, complete, profiles }) })
-  } catch (e) { fail(res, e) }
-})
-
-router.post('/experiments', requireAuth, async (req, res) => {
-  try {
-    const ctx = cleanContext(req.body)
-    const keys = ctx.assumptions.map((a) => a.key)
-    const asked = Array.isArray(req.body.targets) ? req.body.targets.map((k) => str(k, 40)).filter((k) => keys.includes(k)).slice(0, 3) : []
-    const targets = asked.length ? asked : rankTargets(ctx)
-    const { out, meta } = await callAgent(experiments, { ...ctx, targets }, { complete })
-    audit(req)(meta)
-    res.json({ data: { targets, experiments: out }, meta })
-  } catch (e) { fail(res, e) }
-})
-
-router.post('/committee', requireAuth, async (req, res) => {
-  try {
-    const ctx = cleanContext(req.body)
-    const withBlocks = { ...ctx, council: req.body.council ? deepClean(req.body.council, 4) : null, panel: req.body.panel ? deepClean(req.body.panel, 3) : null }
-    const { out, meta } = await callAgent(committee, withBlocks, { complete })
-    audit(req)(meta)
-    const family = Array.isArray(req.body.council_providers) && req.body.council_providers.some((p) => sameFamily(str(p, 30), meta.provider))
+  router.get('/meta', (_req, res) =>
     res.json({
-      data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes: family ? ['Judged by the same model provider as the council. Add a second provider key so the judge is a different family.'] : [] },
-      meta,
+      prompt_version: PROMPT_VERSION,
+      pipeline: 'build -> (council: four analysts in parallel) -> panel -> simulation -> experiments -> committee. The committee verdict is capped by the engine outcome class.',
+      agents: [builder, ...COUNCIL, experiments, committee].map(({ id, name, task, system }) => ({ id, name, route: task, system })),
     })
-  } catch (e) { fail(res, e) }
-})
+  )
 
-const block = (v, depth) => (v && typeof v === 'object' ? deepClean(v, depth) : null)
-const extrasOf = (b) => ({ council: block(b.council, 6), panel: block(b.panel, 4), committee: block(b.committee, 5) })
-
-router.post('/confidence', requireAuth, (req, res) => {
-  try {
-    res.json({ data: confidenceReport(cleanContext(req.body), extrasOf(req.body)) })
-  } catch (e) { fail(res, e) }
-})
-
-router.post('/decide', requireAuth, (req, res) => {
-  try {
-    res.json({ data: decide(cleanContext(req.body), extrasOf(req.body)) })
-  } catch (e) { fail(res, e) }
-})
-
-/** One call: council, panel and committee run best-effort (a failure is reported, never fatal), then the engine decides. */
-router.post('/predict', requireAuth, async (req, res) => {
-  try {
-    const ctx = cleanContext(req.body)
-    const template = templateOf(req.body)
-    const notes = []
-    let council = null, panel = null, committeeOut = null, councilRun = null
-    try { councilRun = await runCouncil(ctx, template, { complete, log: audit(req) }); council = councilRun.council } catch (e) { notes.push(`Council unavailable: ${publicError(e)}`) }
-    try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
+  // F1 · Model Builder
+  router.post('/build', requireAuth, validated({ input: BuildIn, output: BuildOut }, async (request, req) => {
     try {
-      const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
-      audit(req)(r.meta)
-      committeeOut = r.out
-    } catch (e) { notes.push(`Committee unavailable: ${publicError(e)}`) }
-    // the screens need the agents' own outputs as well as the decision, so they come back too
-    res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), council, competitors: councilRun?.competitors ?? [], cards: councilRun?.cards ?? [], panel, committee: committeeOut, notes } })
-  } catch (e) { fail(res, e) }
-})
+      const { out, meta } = await callAgent(builder, request, { complete })
+      audit(req)(meta)
+      return { data: { ...out, status: 'ok', mode: 'ai' }, meta }
+    } catch (e) {
+      rethrowBadRequest(e)
+      return { data: buildFallback(request, fellBack(builder.task, e)), meta: { agent: builder.id, fallback: true } }
+    }
+  }))
 
-export default { id: 'model', router, tables: [] }
+  // F2 · AI Council
+  router.post('/council', requireAuth, validated({ input: CouncilIn, output: CouncilOut }, async ({ ctx, template }, req) => {
+    try {
+      return { data: legacyView({ ...(await runCouncil(ctx, template, { complete, log: audit(req) })), mode: 'ai' }, template) }
+    } catch (e) {
+      rethrowBadRequest(e)
+      return { data: legacyView(councilFallback(ctx, fellBack('council', e)), template) }
+    }
+  }))
+
+  // F8 · customer panel (already falls back to "skipped" with a reason; it never throws for an AI failure)
+  router.post('/panel', requireAuth, validated({ input: PanelIn, output: PanelOut }, async ({ ctx, template, profiles }) => {
+    const out = await runPanel(ctx, founderPrice(ctx), { template, complete, profiles })
+    return { data: { ...out, mode: out.status === 'ok' ? 'ai' : 'fallback' } }
+  }))
+
+  // F9 · experiment ideas
+  router.post('/experiments', requireAuth, validated({ input: ExperimentsIn, output: ExperimentsOut }, async ({ ctx, targets: asked = [] }, req) => {
+    const keys = ctx.assumptions.map((a) => a.key)
+    const picked = asked.map((k) => str(k, 40)).filter((k) => keys.includes(k)).slice(0, 3)
+    const targets = picked.length ? picked : rankTargets(ctx)
+    try {
+      const { out, meta } = await callAgent(experiments, { ...ctx, targets }, { complete })
+      audit(req)(meta)
+      return { data: { targets, experiments: out, mode: 'ai' }, meta }
+    } catch (e) {
+      rethrowBadRequest(e)
+      return { data: experimentsFallback(targets, fellBack(experiments.task, e)), meta: { agent: experiments.id, fallback: true } }
+    }
+  }))
+
+  // F10 · investment committee
+  router.post('/committee', requireAuth, validated({ input: CommitteeIn, output: CommitteeOut }, async ({ ctx, council, panel, councilProviders }, req) => {
+    const withBlocks = { ...ctx, council: council ? deepClean(council, 4) : null, panel: panel ? deepClean(panel, 3) : null }
+    try {
+      const { out, meta } = await callAgent(committee, withBlocks, { complete })
+      audit(req)(meta)
+      const family = councilProviders.some((p) => sameFamily(str(p, 80), `${meta.provider}:${meta.model}`))
+      const notes = family ? ['The judge runs on the same model family as the council. Its checks come from its own role and the verdict cap in code, not from a second model.'] : []
+      return { data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes, mode: 'ai' }, meta }
+    } catch (e) {
+      rethrowBadRequest(e)
+      return { data: committeeFallback(withBlocks, fellBack(committee.task, e)), meta: { agent: committee.id, fallback: true } }
+    }
+  }))
+
+  const block = (v, depth) => (v && typeof v === 'object' ? deepClean(v, depth) : null)
+  const extrasOf = (b) => ({ council: block(b.council, 6), panel: block(b.panel, 4), committee: block(b.committee, 5) })
+  const fail = (res, e) => {
+    if (!(e instanceof AgentError)) console.error('[model]', e.message)
+    res.status(e.status || 500).json({ error: publicError(e) })
+  }
+
+  // Confidence report and decision engine: pure code, no AI call, so no fallback is needed.
+  router.post('/confidence', requireAuth, (req, res) => {
+    try {
+      res.json({ data: confidenceReport(cleanContext(req.body), extrasOf(req.body)) })
+    } catch (e) { fail(res, e) }
+  })
+
+  router.post('/decide', requireAuth, (req, res) => {
+    try {
+      res.json({ data: decide(cleanContext(req.body), extrasOf(req.body)) })
+    } catch (e) { fail(res, e) }
+  })
+
+  /** One call: council, panel and committee run best-effort (a failure is reported, never fatal), then the engine decides. */
+  router.post('/predict', requireAuth, async (req, res) => {
+    try {
+      const ctx = cleanContext(req.body)
+      const template = templateFrom(str(req.body?.template, 20) || undefined, ctx)
+      const notes = []
+      let council = null, panel = null, committeeOut = null, councilRun = null
+      try { councilRun = await runCouncil(ctx, template, { complete, log: audit(req) }); council = councilRun.council } catch (e) { notes.push(`Council unavailable: ${publicError(e)}`) }
+      try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
+      try {
+        const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
+        audit(req)(r.meta)
+        committeeOut = r.out
+      } catch (e) { notes.push(`Committee unavailable: ${publicError(e)}`) }
+      // the screens need the agents' own outputs as well as the decision, so they come back too
+      res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), council, competitors: councilRun?.competitors ?? [], cards: councilRun?.cards ?? [], panel, committee: committeeOut, notes } })
+    } catch (e) { fail(res, e) }
+  })
+
+  return router
+}
+
+export default { id: 'model', router: createRouter(), tables: [] }

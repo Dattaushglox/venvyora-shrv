@@ -1,0 +1,121 @@
+{
+  "template": "d2c",
+  "name": "Natural skincare brand",
+  "note": "SAMPLE figures copied from client/src/lib/sim/templates.js. They describe one illustrative business, not the founder idea, and the fallback tags every one as \"sample\". Used only when the AI cannot build a model.",
+  "unit": "order",
+  "assumptions": [
+    {
+      "key": "price",
+      "label": "Price",
+      "unit": "₹",
+      "better": "high",
+      "low": 599,
+      "likely": 699,
+      "high": 849
+    },
+    {
+      "key": "unitCost",
+      "label": "Cost per unit",
+      "unit": "₹",
+      "better": "low",
+      "low": 180,
+      "likely": 220,
+      "high": 280
+    },
+    {
+      "key": "platformFee",
+      "label": "Platform and payment fees",
+      "unit": "%",
+      "better": "low",
+      "low": 0.03,
+      "likely": 0.05,
+      "high": 0.08
+    },
+    {
+      "key": "ordersPerCustomer",
+      "label": "Purchases per customer",
+      "unit": "×",
+      "better": "high",
+      "low": 0.35,
+      "likely": 0.5,
+      "high": 0.7
+    },
+    {
+      "key": "cac",
+      "label": "Cost to win a customer",
+      "unit": "₹",
+      "better": "low",
+      "low": 350,
+      "likely": 550,
+      "high": 900
+    },
+    {
+      "key": "churn",
+      "label": "Customers lost each month",
+      "unit": "%",
+      "better": "low",
+      "low": 0.1,
+      "likely": 0.15,
+      "high": 0.22
+    },
+    {
+      "key": "referral",
+      "label": "Word of mouth",
+      "unit": "%",
+      "better": "high",
+      "low": 0.02,
+      "likely": 0.04,
+      "high": 0.07
+    },
+    {
+      "key": "marketSize",
+      "label": "Reachable customers",
+      "unit": "#",
+      "better": "high",
+      "low": 50000,
+      "likely": 120000,
+      "high": 250000
+    },
+    {
+      "key": "capacity",
+      "label": "Capacity",
+      "unit": "#",
+      "better": "high",
+      "low": 3000,
+      "likely": 4000,
+      "high": 5000
+    },
+    {
+      "key": "fixedCosts",
+      "label": "Fixed costs",
+      "unit": "₹",
+      "better": "low",
+      "low": 140000,
+      "likely": 170000,
+      "high": 210000
+    },
+    {
+      "key": "startupCost",
+      "label": "Launch cost",
+      "unit": "₹",
+      "better": "low",
+      "low": 400000,
+      "likely": 500000,
+      "high": 700000
+    }
+  ],
+  "competitors": [
+    {
+      "name": "Minimalist",
+      "note": "Science-led, strong on price-for-value."
+    },
+    {
+      "name": "Kama Ayurveda",
+      "note": "Premium Ayurveda, much higher price."
+    },
+    {
+      "name": "Plum",
+      "note": "Mass-premium, everywhere online."
+    }
+  ]
+}

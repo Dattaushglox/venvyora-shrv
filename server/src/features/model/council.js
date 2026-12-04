@@ -36,3 +36,46 @@ export async function runCouncil(ctx, template, { complete, log = () => {} }) {
 
   return { council, competitors: council.positioning?.competitors ?? [], cards, agents, complete: Object.values(council.status).every((s) => s === 'ok') }
 }
+
+/*
+ * The view client/src/features/council/Council.jsx reads today (from this branch's first council route):
+ *   data.analysts.{executioner, microscope, forge, pricing}.{headline, answer, points, ...}
+ *   data.status.{executioner, microscope, forge, pricing}: only "ok" analysts replace the screen's figures-based card
+ *   data.notes.<id>: why an analyst did not answer; data.judge: null (the committee is its own call now)
+ * Added next to the v2 fields, so the screen keeps working until it moves to `council` / `cards`.
+ */
+const LEGACY = { executioner: 'executioner', customer: 'microscope', positioning: 'forge', pricing: 'pricing' }
+
+export function legacyView(out, template) {
+  const names = Object.fromEntries(audienceLibrary(template).map((p) => [p.id, p.name]))
+  const meta = Object.fromEntries(out.agents.filter((a) => a.ok).map((a) => [a.agent, a]))
+  const who = (id) => ({ provider: meta[id]?.provider ?? null, model: meta[id]?.model ?? null })
+  const c = out.council
+  const ok = (id) => c.status[id] === 'ok'
+  const analysts = {}
+  if (ok('executioner')) {
+    const e = c.executioner
+    analysts.executioner = { role: 'Idea Executioner', headline: e.verdict, answer: e.finding, points: [e.killTest, `Kill line: ${e.killLine}`], assumption: e.riskiestAssumption, killTest: e.killTest, killLine: e.killLine, ...who('executioner') }
+  }
+  if (ok('customer')) {
+    const m = c.customer, first = m.profiles[0]
+    analysts.microscope = { role: 'Customer Microscope', headline: m.verdict, answer: m.finding, points: m.profiles.map((p) => `${names[p.id] ?? p.id}: ${p.job}`), job: first.job, alternative: first.alternative, trigger: first.trigger, ...who('customer') }
+  }
+  if (ok('positioning')) {
+    const f = c.positioning
+    analysts.forge = { role: 'Positioning Forge', headline: f.verdict, answer: f.realAlternative ?? f.finding, points: f.competitors.map((x) => `${x.name}: ${x.weakness}`), competitors: f.competitors.map((x) => ({ name: x.name, note: x.weakness, price: x.price, source: x.source })), ...who('positioning') }
+  }
+  if (ok('pricing')) {
+    const p = c.pricing
+    analysts.pricing = { role: 'Pricing Adversary', headline: p.verdict, answer: p.finding, points: p.attacks, ...who('pricing') }
+  }
+  const notes = { judge: 'The investment committee is a separate call now: POST /api/model/committee.' }
+  for (const card of out.cards) if (card.status !== 'ok') notes[LEGACY[card.id]] = card.note ?? `${card.name} was built from your figures without AI.`
+  return {
+    ...out,
+    analysts,
+    status: { executioner: c.status.executioner, microscope: c.status.customer, forge: c.status.positioning, pricing: c.status.pricing, judge: 'not_run' },
+    notes,
+    judge: null,
+  }
+}
