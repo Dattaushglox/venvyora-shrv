@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { getRoute } from '../../lib/llm.js'
 import { benchmarkFor, TEMPLATES } from './benchmarks.js'
-import { rankTargets } from './agents.js'
+import { founderBlocks, founderPriceAssumption, rankTargets } from './agents.js'
 import { capVerdict } from './committee.js'
 import { clamp, founderPrice, num, round, str } from './validate.js'
 
@@ -89,16 +89,15 @@ function priceMismatch(price, sample) {
 export function buildFallback(request, note) {
   const sample = sampleFor(request.template)
   const pack = benchmarkFor(request.template)
+  const founder = founderPriceAssumption(request)
   const assumptions = sample.assumptions.map((s) => {
-    if (s.key === 'price' && request.price) {
-      return { key: 'price', low: request.price, likely: request.price, high: request.price, source: 'your_input', note: 'The price you entered.' }
-    }
+    if (s.key === 'price' && founder) return founder
     const band = pack?.ranges?.[s.key]
     if (band?.strict) {
       const [low, likely, high] = [s.low, s.likely, s.high].map((v) => clamp(v, band.low, band.high))
       const moved = low !== s.low || likely !== s.likely || high !== s.high
       const out = { key: s.key, low, likely, high, source: 'benchmark', ref: band.source, note: band.note ?? '' }
-      if (moved) out.flag = 'clamped to benchmark'
+      if (moved) Object.assign(out, { clamped: true, original: { low: s.low, likely: s.likely, high: s.high }, flag: 'clamped to benchmark' })
       return out
     }
     return { key: s.key, low: s.low, likely: s.likely, high: s.high, source: 'sample', note: `Sample figure from the ${sample.name.toLowerCase()}. Replace it.` }
@@ -109,11 +108,13 @@ export function buildFallback(request, note) {
     unit: sample.unit,
     assumptions,
     missing: [],
+    ...founderBlocks(request),
     competitors: sample.competitors.map((c) => ({ ...c, source: 'sample', confirm: true })),
     caveats: [
       `These are sample figures from a ${sample.name.toLowerCase()}, not estimates for your idea. Replace each one before trusting the result.`,
       ...priceMismatch(request.price, sample),
     ],
+    status: 'fallback',
     mode: 'fallback',
     note,
   }

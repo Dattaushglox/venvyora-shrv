@@ -77,8 +77,11 @@ export const BuildOut = z.object({
   unit: z.enum(['order', 'customer', 'subscriber']),
   assumptions: z.array(Assumption).min(1),
   missing: z.array(z.enum(ASSUMPTION_KEYS)),
+  capital: z.object({ founderCash: Num.positive(), source: z.literal('your_input') }).nullable(),
+  marketing: z.object({ monthlySpend: Num.nonnegative(), source: z.literal('your_input') }).nullable(),
   competitors: z.array(Competitor),
   caveats: z.array(z.string()),
+  status: z.enum(['ok', 'fallback']), // the v2 brief's name; `mode` is the same fact, named alike on every route
   mode: Mode,
   note: Note,
 })

@@ -35,6 +35,8 @@ export const Assumption = z.object({
   note: z.string().optional(),
   ref: z.string().optional(),
   flag: z.string().optional(),
+  clamped: z.literal(true).optional(), // code moved the AI's numbers; `original` keeps them
+  original: z.object({ low: finite, likely: finite, high: finite }).optional(),
 }).refine((a) => a.low <= a.likely && a.likely <= a.high, 'needs low <= likely <= high')
 
 export const Competitor = z.object({

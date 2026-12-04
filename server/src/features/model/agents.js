@@ -175,16 +175,21 @@ export const builder = {
   normalize(o, req) {
     const pack = benchmarkFor(req.template)
     const seen = new Set()
+    const founder = founderPriceAssumption(req)
     const assumptions = o.assumptions
       .filter((a) => safeKey(a.key) && a.key in LIMITS && !seen.has(a.key) && seen.add(a.key))
+      .filter((a) => str(a.note, 200) || (seen.delete(a.key), false)) // every value needs its reason; one without goes to `missing`
+      .filter((a) => !(founder && a.key === 'price')) // the founder's own price is never replaced by the AI's
       .map((a) => cleanAssumption(a.key, [a.low, a.likely, a.high], str(a.note, 200), pack))
-    if (!assumptions.length) throw new AgentError(`use assumption keys from: ${Object.keys(LIMITS).join(', ')}`)
+    if (founder) { assumptions.unshift(founder); seen.add('price') }
+    if (!assumptions.some((a) => a.source !== 'your_input')) throw new AgentError(`give low, likely, high and a note for keys from: ${Object.keys(LIMITS).join(', ')}`)
     return {
       name: o.name,
       oneLiner: o.oneLiner,
       unit: o.unit,
       assumptions,
       missing: Object.keys(LIMITS).filter((k) => !seen.has(k)), // the client keeps its own default for these
+      ...founderBlocks(req),
       competitors: o.competitors.map((c) => ({ ...c, source: 'ai_guess', confirm: true })),
       caveats: o.caveats,
     }
@@ -192,38 +197,62 @@ export const builder = {
   text: (o) => lines(o.oneLiner, o.assumptions.map((a) => a.note), o.caveats),
 }
 
+/** The founder's typed price, as an assumption tagged your_input. The AI never replaces it. */
+export function founderPriceAssumption(req) {
+  return req.price ? { key: 'price', low: req.price, likely: req.price, high: req.price, source: 'your_input', note: 'The price you entered.' } : null
+}
+
+/** Starting capital and monthly marketing come only from the founder's form (v2 BusinessModel blocks), never from the AI. */
+export function founderBlocks(req) {
+  return {
+    capital: req.capital !== undefined ? { founderCash: req.capital, source: 'your_input' } : null,
+    marketing: req.marketing !== undefined ? { monthlySpend: req.marketing, source: 'your_input' } : null,
+  }
+}
+
 /**
- * One assumption, made safe: ordered low <= likely <= high, inside sanity limits, then checked against the benchmark band.
- *   strict band -> clamped into the band, source "benchmark", flagged if anything moved
- *   other band  -> inside: source "benchmark"; outside: kept, source "ai_guess", flagged "outside benchmark"
- *   no band     -> source "ai_guess", range widened to at least +/-50% of likely
- * The AI's own note never overrides any of this.
+ * One assumption, made safe. Code decides; the AI's note never overrides any of this.
+ *   1. order low <= likely <= high, then clamp into the sanity LIMITS (no negatives: every key's floor is >= 0)
+ *   2. a benchmark band exists:
+ *        strict band -> low, likely and high are clamped into it: source "benchmark", with `ref`
+ *        soft band   -> inside: source "benchmark". Outside: NOT clamped. It stays an AI guess, flagged "outside benchmark",
+ *                       with the AI's reason in `note` (v2 plan F1: the AI "may only move a value inside the benchmark range
+ *                       unless it gives a reason, which we show"). Soft bands are where the pack itself says real values
+ *                       go beyond it (D2C paid CAC above ₹650, small-clinic churn above the SaaS median); clamping them
+ *                       would flatter the founder.
+ *   3. otherwise source "ai_guess", range widened to at least +/-50% of likely. A likely of 0 cannot be widened by a
+ *      percentage, so it is flagged for the founder to confirm instead of given a made-up width.
+ *   Any clamp sets `clamped: true` and keeps the AI's numbers in `original`; `note` keeps the AI's reason.
  */
 export function cleanAssumption(key, [a, b, c], note, pack) {
   const [lo, hi] = LIMITS[key]
-  let [low, likely, high] = [a, b, c].sort((x, y) => x - y).map((v) => clamp(v, lo, hi))
+  const asked = [a, b, c].sort((x, y) => x - y)
+  const sane = asked.map((v) => clamp(v, lo, hi))
+  let [low, likely, high] = sane
   const band = pack?.ranges?.[key]
   let source = 'ai_guess'
   let flag = null
   if (band) {
-    if (band.strict) {
-      const before = [low, likely, high].join()
-      low = clamp(low, band.low, band.high); likely = clamp(likely, band.low, band.high); high = clamp(high, band.low, band.high)
-      source = 'benchmark'
-      if ([low, likely, high].join() !== before) flag = 'clamped to benchmark'
-    } else if (low >= band.low && high <= band.high) {
-      source = 'benchmark'
-    } else {
-      flag = 'outside benchmark'
-    }
+    if (band.strict) [low, likely, high] = [low, likely, high].map((v) => clamp(v, band.low, band.high))
+    if (low >= band.low && high <= band.high) source = 'benchmark'
+    else flag = 'outside benchmark'
   }
+  const byBand = [low, likely, high].some((v, i) => v !== sane[i])
+  const byLimits = sane.some((v, i) => v !== asked[i])
+  const clamped = byBand || byLimits
+  if (!flag && clamped) flag = byBand ? 'clamped to benchmark' : 'clamped to sanity limits'
   if (source === 'ai_guess') {
-    low = clamp(Math.min(low, likely * 0.5), lo, hi)
-    high = clamp(Math.max(high, likely * 1.5), lo, hi)
-    if (!flag) flag = 'range widened: AI guess'
+    if (likely > 0) {
+      low = clamp(Math.min(low, likely * 0.5), lo, hi)
+      high = clamp(Math.max(high, likely * 1.5), lo, hi)
+      if (!flag) flag = 'range widened: AI guess'
+    } else if (!flag) {
+      flag = 'AI guess of zero: confirm it'
+    }
   }
   const out = { key, low: round(low, 4), likely: round(likely, 4), high: round(high, 4), source, note }
   if (band && source === 'benchmark') out.ref = band.source
+  if (clamped) Object.assign(out, { clamped: true, original: { low: round(asked[0], 4), likely: round(asked[1], 4), high: round(asked[2], 4) } })
   if (flag) out.flag = flag
   return out
 }

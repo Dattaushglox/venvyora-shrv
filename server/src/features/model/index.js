@@ -66,7 +66,7 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
     try {
       const { out, meta } = await callAgent(builder, request, { complete })
       audit(req)(meta)
-      return { data: { ...out, mode: 'ai' }, meta }
+      return { data: { ...out, status: 'ok', mode: 'ai' }, meta }
     } catch (e) {
       rethrowBadRequest(e)
       return { data: buildFallback(request, fellBack(builder.task, e)), meta: { agent: builder.id, fallback: true } }

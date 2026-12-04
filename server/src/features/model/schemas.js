@@ -78,12 +78,30 @@ export const issuesOf = (error) =>
   error.issues.slice(0, 6).map((i) => `${i.path.join('.') || 'reply'}: ${i.message}`).join('; ')
 
 // ── requests ──
-export const buildRequest = z.object({
-  idea: z.string().transform((s) => str(s, 1500)).pipe(z.string().min(20, 'Describe the idea in at least 20 characters.')),
-  city: z.string().optional().transform((s) => str(s ?? '', 80) || 'India'),
-  template: z.string(),
-  price: z.any().optional().transform((v) => { const n = num(v); return n !== null && n > 0 && n <= 1e10 ? n : undefined }),
-  capital: z.any().optional().transform((v) => { const n = num(v); return n !== null && n > 0 && n <= 1e11 ? n : undefined }),
-  marketing: z.any().optional().transform((v) => { const n = num(v); return n !== null && n >= 0 && n <= 1e9 ? n : undefined }),
-  team: z.any().optional().transform((v) => { const n = num(v); return n !== null && n >= 1 && n <= 10_000 ? Math.round(n) : undefined }),
-})
+/**
+ * A founder number: optional, but if it is sent it must be a real number in range, or the request is a 400.
+ * Silently dropping a bad value would hide the founder's own input. JSON cannot carry NaN or Infinity; strings like
+ * "Infinity" or "abc" are rejected here.
+ */
+const founderNumber = (name, { min, max, integer = false, allowZero = false }) =>
+  z.any().optional().transform((v, ctx) => {
+    if (v === undefined || v === null || v === '') return undefined
+    const n = num(v)
+    const ok = n !== null && (allowZero ? n >= min : n > min) && n <= max && (!integer || Number.isInteger(n))
+    if (!ok) { ctx.addIssue({ code: 'custom', message: `${name} must be a ${integer ? 'whole ' : ''}number${allowZero ? ' of 0 or more' : ' above 0'}${max < 1e9 ? ` and at most ${max}` : ''}.` }); return z.NEVER }
+    return n
+  })
+
+/** F1 request. The v2 brief names `marketingBudget` and `teamSize`; `marketing` and `team` are accepted too. */
+export const buildRequest = z.preprocess(
+  (b) => (b && typeof b === 'object' && !Array.isArray(b) ? { ...b, marketing: b.marketing ?? b.marketingBudget, team: b.team ?? b.teamSize } : b),
+  z.object({
+    idea: z.string().transform((s) => str(s, 1500)).pipe(z.string().min(20, 'Describe the idea in at least 20 characters.')),
+    city: z.string().optional().transform((s) => str(s ?? '', 80) || 'India'),
+    template: z.string(),
+    price: founderNumber('price', { min: 0, max: 1e10 }),
+    capital: founderNumber('capital', { min: 0, max: 1e11 }),
+    marketing: founderNumber('marketingBudget', { min: 0, max: 1e9, allowZero: true }),
+    team: founderNumber('teamSize', { min: 1, max: 10_000, integer: true, allowZero: true }),
+  })
+)
