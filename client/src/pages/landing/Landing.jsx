@@ -61,6 +61,19 @@ export default function Landing() {
   const { user } = useAuth()
   const { active, refs } = useActiveStep(STEPS.length)
   const [scrolled, setScrolled] = useState(false)
+  const [war, setWar] = useState(false)
+  const [tally, setTally] = useState({ run: 0, alive: 0 })
+  const [section, setSection] = useState('hero')
+  useEffect(() => {
+    // which section is in the middle of the screen drives the background sheet
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => { if (e.isIntersecting) setSection(e.target.dataset.scene) }),
+      { rootMargin: '-50% 0px -50% 0px' },
+    )
+    root.current?.querySelectorAll('[data-scene]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [])
+  const scene = section === 'story' ? `story-${active}` : section
 
   useEffect(() => {
     document.title = 'Venvyora — test the idea before the money'
@@ -109,6 +122,7 @@ export default function Landing() {
 
   return (
     <div className="vy grain" ref={root}>
+      <FuturesField scene={scene} war={war} onTally={setTally} />
       <a className="vy-skip" href="#main">Skip to content</a>
 
       <header className={'vy-nav' + (scrolled ? ' is-scrolled' : '')}>
@@ -134,8 +148,7 @@ export default function Landing() {
 
       <main id="main">
         {/* 1 · hero */}
-        <section className="vy-hero" aria-labelledby="hero-title">
-          <FuturesField />
+        <section className="vy-hero" data-scene="hero" aria-labelledby="hero-title">
           <div className="vy-hero__copy">
             <h1 id="hero-title" className="vy-display">
               <Lines lines={['Test the idea,', ['before the money.', true]]} />
@@ -150,11 +163,27 @@ export default function Landing() {
               <a href="#story" className="vy-btn vy-btn--ghost">See how it works</a>
             </div>
           </div>
+          <aside className="vy-sheet" aria-label="Live demo: simulated futures">
+            <div className="vy-sheet__top">
+              <div>
+                <p className="vy-sheet__label">Survive three years</p>
+                <p className="vy-sheet__big num">{tally.run ? `${Math.round((tally.alive / tally.run) * 100)}%` : '—'}</p>
+              </div>
+              <button type="button" className="vy-switch" role="switch" aria-checked={war} onClick={() => setWar((x) => !x)}>
+                <span className="vy-switch__track"><span className="vy-switch__knob" /></span>
+                <span>Price war {war ? 'on' : 'off'}</span>
+              </button>
+            </div>
+            <p className="vy-sheet__hint">
+              The sheet behind this page is the sample cloud kitchen, run by the real engine: every row is one future, green for each year it survives, red when the cash runs out.
+              Sweep across it, then start a price war. <span className="num">{tally.run.toLocaleString('en-IN')}</span> futures run.
+            </p>
+          </aside>
           <div className="vy-hero__device"><Device auto /></div>
         </section>
 
         {/* 2 · story on one device */}
-        <section className="vy-story" id="story" aria-labelledby="story-title">
+        <section className="vy-story" data-scene="story" id="story" aria-labelledby="story-title">
           <h2 id="story-title" className="vy-h2" data-rise>
             <Lines lines={['From a paragraph', ['to a plan you can defend.', true]]} />
           </h2>
@@ -178,7 +207,7 @@ export default function Landing() {
         </section>
 
         {/* 3 · bento */}
-        <section className="vy-how" id="features" aria-labelledby="how-title">
+        <section className="vy-how" data-scene="features" id="features" aria-labelledby="how-title">
           <h2 id="how-title" className="vy-h2" data-rise>
             <Lines lines={['Honest about what', ['you don’t know yet.', true]]} />
           </h2>
@@ -194,7 +223,7 @@ export default function Landing() {
         </section>
 
         {/* 4 · under the hood: facts about the build, not invented traction */}
-        <section className="vy-proof" id="under" aria-labelledby="proof-title">
+        <section className="vy-proof" data-scene="under" id="under" aria-labelledby="proof-title">
           <div className="vy-proof__head">
             <h2 id="proof-title">Under the hood</h2>
             <p>React · Express · Supabase · FastAPI. Everything below ships in this build.</p>
@@ -208,7 +237,7 @@ export default function Landing() {
         </section>
 
         {/* 5 · close */}
-        <section className="vy-end" aria-labelledby="end-title">
+        <section className="vy-end" data-scene="end" aria-labelledby="end-title">
           <h2 id="end-title" className="vy-display vy-end__title" data-rise>
             <Lines lines={['Fail on paper,', ['not in real life.', true]]} />
           </h2>
