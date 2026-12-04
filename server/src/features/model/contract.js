@@ -19,6 +19,13 @@ const Num = z.number().refine(Number.isFinite, 'must be a finite number')
 const NumIn = z.union([z.number(), z.string()]) // cleanContext accepts numeric strings, as the client may send them
 const Mode = z.enum(['ai', 'fallback'])
 const Note = z.string().optional()
+/** Where an answer came from (demo-cache.js). Optional, so older callers and stored answers still parse. */
+const Provenance = z.object({
+  source: z.enum(['live_ai', 'demo_cache', 'rule_based_fallback']),
+  cached: z.boolean(),
+  scenario: z.string().optional(),
+  generatedAt: z.string().optional(),
+}).optional()
 
 /** The client's aiContext(venture, results) plus the engine's verdict. Shape only; cleanContext() does the rest. */
 export const ContextIn = z.object({
@@ -120,6 +127,7 @@ const LegacyAnalyst = z.object({
 export const CouncilOut = z.object({
   mode: Mode,
   note: Note,
+  provenance: Provenance,
   council: z.object({
     executioner: Executioner.optional(), customer: Customer.optional(), positioning: Positioning.optional(), pricing: Pricing.optional(),
     status: z.object({ executioner: AgentStatus, customer: AgentStatus, positioning: AgentStatus, pricing: AgentStatus }),
@@ -139,7 +147,7 @@ export const CouncilOut = z.object({
   judge: z.null(),
 })
 
-const PanelSkipped = z.object({ status: z.literal('skipped'), note: z.string(), label: z.string(), mode: Mode })
+const PanelSkipped = z.object({ status: z.literal('skipped'), note: z.string(), label: z.string(), mode: Mode, provenance: Provenance })
 const PanelOk = z.object({
   status: z.literal('ok'), label: z.string(), mode: Mode,
   seats: Num, valid: Num, dropped: Num, founderPriceInr: Num,
@@ -149,6 +157,7 @@ const PanelOk = z.object({
   byProfile: z.array(z.object({ profile_id: z.string(), name: z.string(), seats: Num, valid: Num, buyRate: Num, typicalAcceptableInr: Num, topObjection: z.string() })),
   quotes: z.array(z.object({ who: z.string(), text: z.string() })),
   source: z.literal('ai_guess'),
+  provenance: Provenance,
 })
 export const PanelOut = z.discriminatedUnion('status', [PanelOk, PanelSkipped])
 
@@ -177,4 +186,5 @@ export const CommitteeOut = z.object({
   notes: z.array(z.string()),
   mode: Mode,
   note: Note,
+  provenance: Provenance,
 })

@@ -1155,6 +1155,33 @@ The calls and the mapping live in `client/src/features/model-api/` (`api.js`, pu
 
 **The new simulation engine is switched in behind a flag, off by default** (`feat/engine` is merged locally into this branch). `lib/sim/engine.js` is now a facade over the original engine (`engineV1.js`, unchanged) and the v2 engine (`features/simulate/engine/legacy.js`); with the flag off nothing changes, and a test proves the original numbers are identical. Turn it on with `VITE_ENGINE=v2` or `localStorage.setItem('vy.engine', 'v2')`. The decision engine and confidence report read whichever engine is on. See the engine README, section "The flag". **Not seen in a browser:** the build passes and every flow was run end to end against a mock AI server (server, adapters and the real client engine), but the new UI has not been looked at on screen.
 
+## Demo cache (task 10): saved AI answers for the Chennai demo
+
+`server/src/features/model/demo-cache.js` serves saved answers from `cache/chennai-cloud-kitchen.json` when the live AI cannot answer (no key, a provider error or a timeout) **and** the request is the Chennai cloud kitchen demo. Live answers always win; the cache is never consulted when the AI answered.
+
+| Route | Live AI answered | AI failed, request is the demo | AI failed, any other request |
+|---|---|---|---|
+| `/council` | live answer | saved council | rule-based council (as before) |
+| `/panel` | live panel (`status: ok`) | saved panel (replaces a `skipped` panel) | `skipped` with its reason (as before) |
+| `/committee` | live answer | saved committee | rule-based committee (as before) |
+| `/predict` | live answer per agent | saved answer per agent; the saved committee only when the council is saved too | note "… unavailable" (as before) |
+
+**What counts as the demo:** template `kitchen`, city `Chennai`, idea name `Millet bowl cloud kitchen`, and every saved assumption's likely value and the price multiplier, marketing and capital decisions within 10% of the saved ones. Edit the sheet beyond that and the saved analysis no longer describes it, so the rule-based fallback answers instead.
+
+**New response field, optional and backward-compatible:** `provenance` on `/council`, `/panel` and `/committee`, and per agent on `/predict` (`data.provenance.{council,panel,committee}`, `null` when that agent did not answer):
+
+```json
+{ "source": "demo_cache", "cached": true, "scenario": "chennai-cloud-kitchen", "generatedAt": "2026-12-04T19:48:20.881Z" }
+```
+
+`source` is `live_ai`, `demo_cache` or `rule_based_fallback`. A saved answer keeps `mode: "fallback"` (it is not a live call), carries a `note` saying it is saved and when it was generated, and its council cards are tagged `Saved demo answer (<date>), AI guess`. `GET /meta` shows `demo_cache` (loaded or not, which answers it can serve).
+
+**Where the saved answers come from:** a real AI run (Gemini 3.5 Flash on Vertex) on `fixtures/chennai-cloud-kitchen.json`, recorded by `node src/features/model/cache/generate.mjs` (run from `server/`). It refuses to save if any agent fell back or was skipped. Re-run it after changing a prompt, the fixture or a response shape. The cache file and every block in it are checked against `contract.js` on load; a broken or missing file is logged once and the rule-based fallback answers.
+
+**The saved panel ran on ILLUSTRATIVE audience profiles**, hand-set placeholders in `generate.mjs` (never in `audiences/`), because the audience library is not sourced yet. Its label says so. Re-record the cache once `audiences/kitchen.json` is sourced.
+
+Tests: `server/test/demo-cache.test.js` (10).
+
 ## Open items
 
 1. **Audience profiles are unsourced.** `audiences/*.json` hold profile names only, as the v2 plan says "none are set yet". Until Person 4 fills income, monthly spend, purchase frequency, current alternative and source for each, **the panel returns `skipped`**. Nothing was filled from memory.

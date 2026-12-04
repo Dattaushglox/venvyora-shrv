@@ -14,6 +14,8 @@
  *
  * `context` is the client's aiContext(venture, results) plus engine_verdict or outcome_class (`input` is accepted too).
  * Every AI route works without a key: on a missing or unusable AI it answers 200, same shape, mode "fallback", with a note.
+ * Council, panel and committee (and /predict) first try the saved demo answer when the request is the Chennai cloud kitchen
+ * demo (demo-cache.js); otherwise the rule-based fallback. `provenance.source` says which: live_ai | demo_cache | rule_based_fallback.
  * Auth: requireAuth (in demo mode, with no Supabase env, it lets requests through as the demo user).
  * Rate: core's /api/ai limiter does not cover /api/model, so this router has its own (30 a minute per client).
  */
@@ -33,6 +35,7 @@ import { decide } from './decide.js'
 import { buildFallback, committeeFallback, councilFallback, experimentsFallback, fallbackNote } from './fallbacks.js'
 import { BuildIn, BuildOut, CommitteeIn, CommitteeOut, CouncilIn, CouncilOut, ExperimentsIn, ExperimentsOut, PanelIn, PanelOut, templateFrom } from './contract.js'
 import { validated } from './http.js'
+import { createDemoCache, live, ruleBased } from './demo-cache.js'
 
 /** One row per agent call in ai_logs, like /api/ai does. A failed insert never affects the response. */
 const auditToSupabase = (req) => (m) =>
@@ -45,14 +48,17 @@ const fellBack = (task, e) => {
   console.warn(`[model] ${task}: using the non-AI fallback.`, e?.message)
   return fallbackNote(task)
 }
+/** The template a context implies, or null (the committee request carries no template field). */
+const templateOf = (ctx) => { try { return templateFrom(undefined, ctx) } catch { return null } }
 /** A bad request is never hidden behind a fallback. */
 const rethrowBadRequest = (e) => { if (e instanceof AgentError && e.status === 400) throw e }
 
 /**
  * @param complete  ({ task, system, messages, ... }) => { data, meta }   default: completeJSON from server/src/lib/llm.js
  * @param audit     (req) => (meta) => void                                default: insert into ai_logs when Supabase is set
+ * @param demoCache createDemoCache() from demo-cache.js                    default: cache/chennai-cloud-kitchen.json
  */
-export function createRouter({ complete = (opts) => completeJSON(opts), audit = auditToSupabase } = {}) {
+export function createRouter({ complete = (opts) => completeJSON(opts), audit = auditToSupabase, demoCache = createDemoCache() } = {}) {
   const router = Router()
   router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Wait a minute and try again.' } }))
 
@@ -61,6 +67,7 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       prompt_version: PROMPT_VERSION,
       pipeline: 'build -> (council: four analysts in parallel) -> panel -> simulation -> experiments -> committee. The committee verdict is capped by the engine outcome class.',
       agents: [builder, ...COUNCIL, experiments, committee].map(({ id, name, task, system }) => ({ id, name, route: task, system })),
+      demo_cache: demoCache.status(),
     })
   )
 
@@ -79,17 +86,23 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
   // F2 · AI Council
   router.post('/council', requireAuth, validated({ input: CouncilIn, output: CouncilOut }, async ({ ctx, template }, req) => {
     try {
-      return { data: legacyView({ ...(await runCouncil(ctx, template, { complete, log: audit(req) })), mode: 'ai' }, template) }
+      return { data: legacyView({ ...(await runCouncil(ctx, template, { complete, log: audit(req) })), mode: 'ai', provenance: live() }, template) }
     } catch (e) {
       rethrowBadRequest(e)
-      return { data: legacyView(councilFallback(ctx, fellBack('council', e)), template) }
+      const saved = demoCache.lookup('council', ctx, template)
+      if (saved) return { data: saved.data }
+      return { data: legacyView({ ...councilFallback(ctx, fellBack('council', e)), provenance: ruleBased() }, template) }
     }
   }))
 
-  // F8 · customer panel (already falls back to "skipped" with a reason; it never throws for an AI failure)
+  // F8 · customer panel (falls back to "skipped" with a reason; it never throws for an AI failure). A skipped panel
+  // is replaced by the saved demo panel when the request is the demo; otherwise the skip and its reason stand.
   router.post('/panel', requireAuth, validated({ input: PanelIn, output: PanelOut }, async ({ ctx, template, profiles }) => {
     const out = await runPanel(ctx, founderPrice(ctx), { template, complete, profiles })
-    return { data: { ...out, mode: out.status === 'ok' ? 'ai' : 'fallback' } }
+    if (out.status === 'ok') return { data: { ...out, mode: 'ai', provenance: live() } }
+    const saved = demoCache.lookup('panel', ctx, template)
+    if (saved) return { data: saved.data }
+    return { data: { ...out, mode: 'fallback', provenance: ruleBased() } }
   }))
 
   // F9 · experiment ideas
@@ -115,10 +128,12 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       audit(req)(meta)
       const family = councilProviders.some((p) => sameFamily(str(p, 80), `${meta.provider}:${meta.model}`))
       const notes = family ? ['The judge runs on the same model family as the council. Its checks come from its own role and the verdict cap in code, not from a second model.'] : []
-      return { data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes, mode: 'ai' }, meta }
+      return { data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes, mode: 'ai', provenance: live() }, meta }
     } catch (e) {
       rethrowBadRequest(e)
-      return { data: committeeFallback(withBlocks, fellBack(committee.task, e)), meta: { agent: committee.id, fallback: true } }
+      const saved = demoCache.lookup('committee', ctx, templateOf(ctx))
+      if (saved) return { data: saved.data, meta: { agent: committee.id, fallback: true, cached: true } }
+      return { data: { ...committeeFallback(withBlocks, fellBack(committee.task, e)), provenance: ruleBased() }, meta: { agent: committee.id, fallback: true } }
     }
   }))
 
@@ -148,16 +163,38 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       const ctx = cleanContext(req.body)
       const template = templateFrom(str(req.body?.template, 20) || undefined, ctx)
       const notes = []
+      const provenance = { council: null, panel: null, committee: null }
+      // a saved demo answer stands in for an agent the live AI could not run (only for the demo request); its note says so
+      const useSaved = (agent) => {
+        const saved = demoCache.lookup(agent, ctx, template)
+        if (!saved) return null
+        provenance[agent] = saved.provenance
+        notes.push(`${agent[0].toUpperCase()}${agent.slice(1)}: ${saved.data.note ?? saved.data.label}`)
+        return saved.data
+      }
       let council = null, panel = null, committeeOut = null, councilRun = null
-      try { councilRun = await runCouncil(ctx, template, { complete, log: audit(req) }); council = councilRun.council } catch (e) { notes.push(`Council unavailable: ${publicError(e)}`) }
+      try {
+        councilRun = await runCouncil(ctx, template, { complete, log: audit(req) }); council = councilRun.council; provenance.council = live()
+      } catch (e) {
+        const saved = useSaved('council')
+        if (saved) { councilRun = saved; council = saved.council } else notes.push(`Council unavailable: ${publicError(e)}`)
+      }
       try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
+      if (panel?.status === 'ok') provenance.panel = live()
+      else panel = useSaved('panel') ?? panel
       try {
         const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
         audit(req)(r.meta)
         committeeOut = r.out
-      } catch (e) { notes.push(`Committee unavailable: ${publicError(e)}`) }
+        provenance.committee = live()
+      } catch (e) {
+        // a saved committee weighed the saved council, so it only stands in when the council is saved too
+        const saved = provenance.council?.source === 'demo_cache' ? useSaved('committee') : null
+        if (saved) committeeOut = saved
+        else notes.push(`Committee unavailable: ${publicError(e)}`)
+      }
       // the screens need the agents' own outputs as well as the decision, so they come back too
-      res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), council, competitors: councilRun?.competitors ?? [], cards: councilRun?.cards ?? [], panel, committee: committeeOut, notes } })
+      res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), council, competitors: councilRun?.competitors ?? [], cards: councilRun?.cards ?? [], panel, committee: committeeOut, notes, provenance } })
     } catch (e) { fail(res, e) }
   })
 

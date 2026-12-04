@@ -598,6 +598,7 @@ function fullBody() {
 // ── the /api/model contract: real routes, Chennai fixture, a fake model; every response passes its Zod schema ───
 import { readFileSync } from 'node:fs'
 import { createRouter } from '../src/features/model/index.js'
+import { createDemoCache } from '../src/features/model/demo-cache.js'
 import { validated } from '../src/features/model/http.js'
 import { z } from 'zod'
 
@@ -631,7 +632,9 @@ test('the fixture is what the Council screen sends: engine verdict Risky with ev
 
 test('contract: all five routes answer 200 in AI mode on the Chennai fixture, and pass their response schemas', async (t) => {
   quiet(t)
-  const post = await serve(t, createRouter({ complete: fake({ ...GOOD, builder: BUILDER_REPLY }), audit: () => () => {} }))
+  // no saved demo answers here: this checks the live contract (the demo cache has its own tests in demo-cache.test.js)
+  const noCache = createDemoCache({ file: new URL('./no-such-cache.json', import.meta.url), log: () => {} })
+  const post = await serve(t, createRouter({ complete: fake({ ...GOOD, builder: BUILDER_REPLY }), audit: () => () => {}, demoCache: noCache }))
   const build = await post('/build', { idea: 'Healthy millet bowls for office workers in OMR, Chennai', template: 'kitchen', city: 'Chennai', price: 229 })
   assert.equal(build.code, 200, JSON.stringify(build.json))
   assert.equal(build.json.data.mode, 'ai')
