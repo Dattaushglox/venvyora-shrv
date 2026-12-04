@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Loader2, Check, Sparkles } from 'lucide-react'
 import { Card, Button, Badge, Segmented, cx } from '@/components/ui/index.jsx'
 import { useVenture } from '@/lib/venture.jsx'
-import { TEMPLATES, CATALOG, fromTemplate, guessTemplate } from '@/lib/sim/templates.js'
-import { api } from '@/lib/api.js'
+import { TEMPLATES, fromTemplate, guessTemplate } from '@/lib/sim/templates.js'
+import { buildModel } from '../model-api/api.js'
+import { draftToScreen } from '../model-api/adapters.js'
 
 const KINDS = ['Let AI decide', 'Local B2C', 'D2C product', 'Simple SaaS']
 const STEPS = ['Reading the idea', 'Drafting assumptions as ranges', 'Looking for competitors', 'Running 2,000 simulations']
@@ -17,10 +18,10 @@ function merge(template, draft) {
     const nums = d && [d.low, d.likely, d.high].map(Number)
     const ok = nums && nums.every(Number.isFinite) && nums[0] >= 0 && nums[0] <= nums[1] && nums[1] <= nums[2] && (base.unit !== '%' || nums[2] <= 1)
     return ok
-      ? { ...base, low: nums[0], likely: nums[1], high: nums[2], source: 'ai', note: String(d.note || 'AI estimate').slice(0, 160) }
+      ? { ...base, low: nums[0], likely: nums[1], high: nums[2], source: d.source === 'benchmark' ? 'benchmark' : 'ai', note: String(d.note || (d.source === 'benchmark' ? 'From a published benchmark' : 'AI estimate')).slice(0, 160) }
       : { ...base, source: 'sample', note: `Starting figure from the ${template.name.toLowerCase()} sample — replace it.` }
   })
-  return { assumptions, ok: assumptions.filter((a) => a.source === 'ai').length }
+  return { assumptions, ok: assumptions.filter((a) => a.source === 'ai' || a.source === 'benchmark').length }
 }
 
 const shortName = (t) => { const w = t.replace(/^(a|an|the)\s+/i, '').split(/\s+/).slice(0, 4).join(' ').replace(/[,.;:]$/, ''); return w.charAt(0).toUpperCase() + w.slice(1) }
@@ -44,18 +45,9 @@ export default function NewIdea() {
     const tick = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 2)), 1400)
     let ai = null, meta = ''
     try {
-      const res = await api('/ai/structured', {
-        method: 'POST',
-        body: {
-          prompt: 'assumptions',
-          input: {
-            idea: idea.trim(), city: city.trim() || null, business_type: template.kind,
-            assumptions_to_estimate: Object.entries(CATALOG).map(([key, c]) => ({ key, meaning: c.hint, unit: c.unit === '%' ? 'fraction 0-1' : c.unit === '₹' ? 'INR' : c.unit === '×' ? 'times per month' : 'count' })),
-            reference_business: { name: template.name, values: Object.fromEntries(template.assumptions.map((a) => [a.key, a.likely])) },
-          },
-        },
-      })
-      ai = res.data; meta = `${res.provider} · ${res.model}`
+      // F1 model builder: benchmark bands are enforced by the server, so the figures that come back are already clamped
+      const res = await buildModel({ idea: idea.trim(), city: city.trim(), template: template.id })
+      ai = draftToScreen(res.data); meta = `${res.meta.provider} · ${res.meta.model}`
     } catch { /* no AI key: fall back to the closest sample */ }
     clearInterval(tick)
     setStep(STEPS.length - 1)
