@@ -1,0 +1,30 @@
+{
+  "id": "chennai-cloud-kitchen",
+  "template": "local_b2c",
+  "name": "Biryani cloud kitchen, Chennai",
+  "city": "Chennai",
+  "cityTier": 1,
+  "currency": "INR",
+  "horizonMonths": 36,
+  "capital": { "founderCash": 2500000, "funding": [] },
+  "marketing": { "monthlySpend": 40000, "costPerVisitor": 12, "source": "your_input" },
+  "assumptions": [
+    { "key": "aov", "label": "Average order value", "unit": "INR", "low": 220, "likely": 280, "high": 340, "source": "benchmark", "ref": "petpooja-2026", "why": "Typical biryani order, Tier-1 (illustrative)" },
+    { "key": "foodCostPct", "label": "Food cost", "unit": "%", "low": 30, "likely": 31, "high": 32, "source": "benchmark", "ref": "petpooja-2026", "why": "Food cost about 30% to 32% of order value" },
+    { "key": "packaging", "label": "Packaging per order", "unit": "INR", "low": 10, "likely": 14, "high": 18, "source": "benchmark", "ref": "petpooja-2026", "why": "About ₹14 per order (example)" },
+    { "key": "commission", "label": "Aggregator commission", "unit": "%", "low": 20, "likely": 24, "high": 30, "source": "benchmark", "ref": "petpooja-2026", "why": "20% to 30% per order" },
+    { "key": "rent", "label": "Kitchen rent", "unit": "INR", "low": 45000, "likely": 60000, "high": 80000, "source": "ai_guess", "why": "Chennai OMR cloud-kitchen unit, per month" },
+    { "key": "staff", "label": "Staff cost", "unit": "INR", "low": 70000, "likely": 90000, "high": 120000, "source": "ai_guess", "why": "Cooks, packers and one manager, per month" },
+    { "key": "ordersPerCustomer", "label": "Orders per active customer", "unit": "x", "low": 2, "likely": 3.2, "high": 5, "source": "ai_guess", "why": "Per month; repeat rate" },
+    { "key": "conversion", "label": "Visitor to first order", "unit": "rate", "low": 0.02, "likely": 0.04, "high": 0.07, "source": "ai_guess", "prior": { "alpha": 2, "beta": 48 } },
+    { "key": "churn", "label": "Customers lost each month", "unit": "rate", "low": 0.12, "likely": 0.18, "high": 0.28, "source": "ai_guess" },
+    { "key": "reachableMarket", "label": "Reachable customers", "unit": "customers", "low": 15000, "likely": 30000, "high": 60000, "source": "ai_guess", "why": "Office workers within the delivery radius" },
+    { "key": "setupCost", "label": "Setup cost", "unit": "INR", "low": 1000000, "likely": 1250000, "high": 1500000, "source": "benchmark", "ref": "petpooja-2026", "why": "₹10 to 15 lakh, one-off" }
+  ],
+  "capacity": { "unitsPerDay": 180, "source": "your_input" },
+  "competitors": [{ "name": "Behrouz Biryani", "price": 380, "weakness": "Price", "source": "ai_guess" }],
+  "shocks": [],
+  "scenario": "base",
+  "experiments": [],
+  "strategies": []
+}

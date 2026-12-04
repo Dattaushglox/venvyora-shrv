@@ -1,0 +1,109 @@
+/*
+ * One run of the business: 36 monthly steps (v2 plan, page 13).
+ *   F(t)      Bass adoption curve:  (1 - e^-(p+q)t) / (1 + (q/p) e^-(p+q)t),  default p = 0.03, q = 0.38
+ *   adopters  reachableMarket x trialShare x (F(t) - F(t-1))
+ *   CAC       costPerVisitor / conversion
+ *   new       min(adopters, marketingSpend / CAC + organic), then capped by capacity
+ *   active    active x (1 - churn) + new
+ *   revenue   active x ordersPerCustomer x aov x priceMultiplier x (1 - commission)
+ *   costs     variable + fixed + marketing
+ *   cash      cash + revenue - costs + funding due this month
+ * A run FAILS the first month cash is below zero with no funding left. It stays failed: after that the business is dead
+ * (no customers, no revenue, no costs, cash frozen), so a failed run can never recover.
+ * Break-even is the first month of three in a row with revenue >= costs.
+ */
+import { economics, valuesOf } from './economics.js'
+import { demandAt } from './vanwestendorp.js'
+import { firedShocks, fundingDelay, modifiersAt } from './shocks.js'
+
+export const DEFAULT_BASS = { p: 0.03, q: 0.38 }
+const DEFAULT_TRIAL_SHARE = 0.3 // our calibration choice when no buyer panel exists; the panel's trialShare replaces it
+const DEFAULT_ELASTICITY = 1.5
+
+export function bassF(t, p, q) {
+  if (t <= 0) return 0
+  const e = Math.exp(-(p + q) * t)
+  return (1 - e) / (1 + (q / p) * e)
+}
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+
+/**
+ * @param model  a BusinessModel
+ * @param draws  one raw value per assumption key (in the assumption's own unit)
+ * @param ctx    { shocks, scenario, policy } with policy = { price?, marketingMultiplier?, extraFunding?: [{ amount, month }] }
+ */
+export function runOne(model, draws, ctx = {}) {
+  const H = model.horizonMonths ?? 36
+  const v = valuesOf(model, draws)
+  const eco = economics(v, model.template)
+  const shocks = ctx.shocks ?? model.shocks ?? []
+  const scenario = ctx.scenario ?? model.scenario ?? 'base'
+  const pol = ctx.policy ?? {}
+  const { p, q } = model.bass ?? DEFAULT_BASS
+
+  const aovLikely = model.assumptions.find((a) => a.key === 'aov')?.likely ?? v.aov
+  const priceMult = pol.price ? pol.price / aovLikely : pol.priceMultiplier ?? 1
+  const demandPrice = demandAt(model.panel, model.elasticity ?? DEFAULT_ELASTICITY, priceMult, aovLikely * priceMult)
+  const marketing = model.marketing.monthlySpend * (pol.marketingMultiplier ?? 1)
+  const trial = model.panel?.status === 'ok' && Number.isFinite(model.panel.trialShare) ? model.panel.trialShare : Number.isFinite(v.trialShare) ? v.trialShare : DEFAULT_TRIAL_SHARE
+  const capMonthly = model.capacity.unitsPerDay ? model.capacity.unitsPerDay * 30 : Infinity
+  const capCustomers = capMonthly / eco.orders
+  const lag = Math.round(v.salesCycle ?? 0)
+
+  const delay = fundingDelay(shocks, scenario)
+  const events = [...model.capital.funding.filter((f) => f.amount > 0), ...(pol.extraFunding ?? [])].map((f) => ({ amount: f.amount, month: f.month + delay }))
+  let cash = model.capital.founderCash - eco.setup + events.filter((e) => e.month <= 0).reduce((s, e) => s + e.amount, 0)
+
+  const A = () => new Float64Array(H)
+  const out = { cash: A(), revenue: A(), costs: A(), profit: A(), active: A(), newCustomers: A(), variable: A(), fixed: A(), marketing: A() }
+  let active = 0, failedAt = null, negativeAt = null, breakEven = null, streak = 0, bottleneck = null
+  let churnMax = v.churn, aovFactorMin = 1
+
+  for (let t = 1; t <= H; t++) {
+    const i = t - 1
+    if (failedAt !== null) { out.cash[i] = cash; continue } // dead: everything else stays zero
+
+    const mods = modifiersAt(t, shocks, scenario, { model, aov: v.aov })
+    const ts = t - lag
+    const dF = ts >= 1 ? bassF(ts, p, q) - bassF(ts - 1, p, q) : 0
+    const retainedPre = active * (1 - clamp(v.churn + mods.churnAdd, 0, 1))
+    // the plan's formula counts each adopter once, so churned customers never return. With bass.replenish they rejoin the pool (an opt-in improvement).
+    const adopters = (model.bass?.replenish ? Math.max(0, v.reachableMarket * trial - retainedPre) * (dF / Math.max(1 - bassF(ts - 1, p, q), 1e-9)) : v.reachableMarket * trial * dF) * mods.demandMult * demandPrice
+    const cac = ((model.marketing.costPerVisitor * mods.cpvMult) / clamp(v.conversion, 1e-6, 1)) * mods.cacMult
+    const bought = marketing / cac + eco.organic
+    const wanted = Math.min(adopters, bought)
+    const churn = clamp(v.churn + mods.churnAdd, 0, 1)
+    const retained = active * (1 - churn)
+    const room = Math.max(0, capCustomers - retained)
+    const added = Math.min(wanted, room)
+    if (!bottleneck) {
+      if (wanted > room + 1e-9) bottleneck = { limit: 'capacity', month: t }
+      else if (bought < adopters - 1e-9) bottleneck = { limit: 'marketing', month: t }
+    }
+    active = retained + added
+
+    const units = active * eco.orders
+    const revenue = units * v.aov * mods.aovMult * priceMult * (1 - clamp(eco.commission + mods.commissionAdd, 0, 1)) * eco.keep
+    const variable = units * eco.variable * mods.varMult
+    const costs = variable + eco.fixed + marketing
+    const due = events.filter((e) => e.month === t).reduce((s, e) => s + e.amount, 0)
+    cash += revenue - costs + due
+
+    out.cash[i] = cash; out.revenue[i] = revenue; out.costs[i] = costs; out.profit[i] = revenue - costs
+    out.active[i] = active; out.newCustomers[i] = added; out.variable[i] = variable; out.fixed[i] = eco.fixed; out.marketing[i] = marketing
+    churnMax = Math.max(churnMax, churn)
+    aovFactorMin = Math.min(aovFactorMin, mods.aovMult)
+
+    if (cash < 0 && negativeAt === null) negativeAt = t
+    if (cash < 0 && !events.some((e) => e.month > t)) {
+      failedAt = t
+      if (!bottleneck) bottleneck = { limit: 'cash', month: t }
+      continue
+    }
+    streak = revenue >= costs ? streak + 1 : 0
+    if (streak === 3 && breakEven === null) breakEven = t - 2
+  }
+
+  return { ...out, failedAt, negativeAt, breakEven, bottleneck, shockFired: firedShocks(shocks, H), churnBase: v.churn, churnMax, aovFactorMin }
+}
