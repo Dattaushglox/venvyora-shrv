@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* ───────────────────────────────────────────────────────────
+   VENVYORA — tokens
+   Two surfaces, one system:
+   • Desk  (the app)      light, bone/white, ink as the only accent
+   • Stage (landing/login) near-black, ivory type, same ink logic reversed
+   Colour carries meaning only: --up = money in / synced, --warn = needs review,
+   --down = money out flagged. Never decoration.
+   Fonts ship with the app (no Google Fonts) so it works offline at the venue.
+   ─────────────────────────────────────────────────────────── */
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+
+  /* desk */
+  --color-canvas: #e7e7ea;      /* behind the app frame */
+  --color-frame: #f3f3f5;       /* the app frame itself */
+  --color-sheet: #ffffff;       /* cards */
+  --color-wash: #f7f7f8;        /* inset rows inside cards */
+  --color-rule: #e7e7eb;        /* hairlines */
+  --color-rule-2: #d8d8de;
+  --color-ink: #0e0e10;
+  --color-ink-2: #4b4b53;
+  --color-ink-3: #8b8b94;
+  --color-up: #2f7a52;
+  --color-warn: #a06a1e;
+  --color-down: #b3443a;
+
+  /* stage */
+  --color-night: #0b0b0c;
+  --color-night-2: #131315;
+  --color-night-3: #1b1b1e;
+  --color-night-rule: #26262a;
+  --color-ivory: #f2f0eb;
+  --color-ivory-2: #b6b4ae;
+  --color-ivory-3: #7c7a75;
+
+  --radius-frame: 28px;
+  --radius-card: 22px;
+
+  --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply font-sans text-ink antialiased;
+    background: var(--color-canvas);
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection { background: var(--color-ink); color: #fff; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 8px; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "ss01"; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(0 0 0 / .14) transparent; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  }
+}
+
+@keyframes scan { 0% { transform: translateY(-100%); } 100% { transform: translateY(300%); } }
+
+@layer components {
+  /* card: white sheet, hairline, almost no shadow — depth comes from the frame, not the card */
+  .card {
+    background: var(--color-sheet);
+    border-radius: var(--radius-card);
+    box-shadow: 0 0 0 1px var(--color-rule), 0 1px 2px rgb(14 14 16 / .03);
+  }
+  .card-ink {
+    background: var(--color-ink);
+    color: #fff;
+    border-radius: var(--radius-card);
+  }
+  /* the faint silk lines used behind ink panels (reference: Team panel) */
+  .silk {
+    background-image:
+      radial-gradient(120% 90% at 85% 10%, rgb(255 255 255 / .10), transparent 55%),
+      repeating-radial-gradient(ellipse at 90% -20%, transparent 0 18px, rgb(255 255 255 / .035) 18px 19px);
+  }
+  .grain::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 70; opacity: .05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}

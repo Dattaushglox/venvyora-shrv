@@ -1,0 +1,11 @@
+date,time,narration,amount,why
+29/11/26,02:14,UPI-0XA3F91 WALLET-xa3f91@ybl,-99000.0,Large transfer to a never-seen payee at 2 AM (~11x usual transfer)
+15/10/26,13:02,UPI-AMAZON PAY-amazon@apl,-4299.0,"Duplicate charge (same merchant, same amount, 1 minute apart)"
+15/10/26,13:03,UPI-AMAZON PAY-amazon@apl,-4299.0,"Duplicate charge (same merchant, same amount, 1 minute apart)"
+31/08/26,03:10,PG-UNKNOWN MERCHANT VERIFY-pgverify@ybl,-1.0,Card-testing pattern: tiny charges in quick succession at night
+31/08/26,03:12,PG-UNKNOWN MERCHANT VERIFY-pgverify@ybl,-2.0,Card-testing pattern: tiny charges in quick succession at night
+31/08/26,03:14,PG-UNKNOWN MERCHANT VERIFY-pgverify@ybl,-1.0,Card-testing pattern: tiny charges in quick succession at night
+31/08/26,03:16,PG-UNKNOWN MERCHANT VERIFY-pgverify@ybl,-5.0,Card-testing pattern: tiny charges in quick succession at night
+31/08/26,03:18,PG-UNKNOWN MERCHANT VERIFY-pgverify@ybl,-10.0,Card-testing pattern: tiny charges in quick succession at night
+25/07/26,23:48,POS-INTL-ALIEXPRESS SINGAPORE,-18450.0,"Foreign merchant, first international spend on this account"
+21/09/26,11:20,IMPS-KAVYA ENTERPRISES-REF 88213,-45000.0,Large first-time IMPS payee

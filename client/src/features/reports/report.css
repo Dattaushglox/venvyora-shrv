@@ -1,0 +1,15 @@
+.report-h { font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--color-ink-3); }
+
+/* Print = the report only, on clean A4. The app chrome is hidden and every
+   scroll container is released so long reports flow across pages. */
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  html, body, #root { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body * { visibility: hidden; }
+  .report, .report * { visibility: visible; }
+  .no-print, .app-chrome { display: none !important; }
+  .print-reset { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; background: none !important; border-radius: 0 !important; }
+  .report { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+  .avoid-break { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

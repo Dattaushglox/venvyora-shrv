@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+ml-service/models/*.joblib
+release/
+android/
+ios/
+.installed
+*.pyc
+.pytest_cache/
