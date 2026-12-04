@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#111"/>
+    </marker>
+    <style>
+      text { font-family: Geist, Inter, "Segoe UI", Arial, sans-serif; fill: #111; }
+      .mono { font-family: "Geist Mono", Consolas, "Courier New", monospace; }
+      .h1 { font-size: 26px; font-weight: 700; }
+      .sub { font-size: 14px; fill: #555; }
+      .tag { font-size: 11px; letter-spacing: 1.2px; fill: #777; }
+      .lane { font-size: 17px; font-weight: 700; }
+      .b { font-size: 13px; font-weight: 600; }
+      .t { font-size: 13px; }
+      .s { font-size: 11.5px; fill: #666; }
+      .eq { font-size: 11.5px; font-family: "Geist Mono", Consolas, "Courier New", monospace; white-space: pre; }
+      .panel { fill: #fafafa; stroke: #e2e2e2; stroke-width: 1; }
+      .new { fill: #fff; stroke: #111; stroke-width: 1.5; }
+      .old { fill: #fff; stroke: #9a9a9a; stroke-width: 1; stroke-dasharray: 5 4; }
+      .row { fill: #f3f3f3; }
+      .wire { stroke: #111; stroke-width: 1.5; fill: none; }
+      .wire2 { stroke: #111; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1200" fill="#fff"/>
+
+  <!-- Title -->
+  <text x="40" y="56" class="h1">Venvyora · Startup Validation &amp; Market Simulation Engine</text>
+  <text x="40" y="84" class="sub">System design. No autonomous agents: every stage is a fixed function you can read, test and replay.</text>
+  <rect x="1236" y="40" width="34" height="18" rx="3" class="new"/><text x="1278" y="54" class="s">new (feature folders)</text>
+  <rect x="1420" y="40" width="34" height="18" rx="3" class="old"/><text x="1462" y="54" class="s">existing, unchanged</text>
+
+  <!-- ===== Lane 1: Client ===== -->
+  <rect x="40" y="120" width="380" height="600" rx="10" class="panel"/>
+  <text x="60" y="148" class="tag mono">01 · CLIENT</text>
+  <text x="60" y="172" class="lane">React + Vite  :5173</text>
+  <rect x="60" y="192" width="340" height="64" rx="6" class="old"/>
+  <text x="76" y="216" class="s">EXISTING SHELL</text>
+  <text x="76" y="238" class="t">AppShell · Sidebar · UI kit · store · api.js</text>
+
+  <rect x="60" y="274" width="340" height="320" rx="6" class="new"/>
+  <text x="76" y="298" class="b mono">features/startup/  →  /app/startup/*</text>
+  <g>
+    <rect x="76" y="312" width="308" height="40" rx="5" class="row"/>
+    <text x="88" y="329" class="b">1  Ideas &amp; intake</text><text x="88" y="345" class="s">idea, city, capital, price, team size</text>
+    <rect x="76" y="358" width="308" height="40" rx="5" class="row"/>
+    <text x="88" y="375" class="b">2  Market</text><text x="88" y="391" class="s">segments, market size, competitors (AI-labelled)</text>
+    <rect x="76" y="404" width="308" height="40" rx="5" class="row"/>
+    <text x="88" y="421" class="b">3  Assumptions</text><text x="88" y="437" class="s">editable low / likely / high sheet</text>
+    <rect x="76" y="450" width="308" height="40" rx="5" class="row"/>
+    <text x="88" y="467" class="b">4  Simulator</text><text x="88" y="483" class="s">sliders, cash fan chart, live rerun</text>
+    <rect x="76" y="496" width="308" height="40" rx="5" class="row"/>
+    <text x="88" y="513" class="b">5  Scenarios</text><text x="88" y="529" class="s">worst P10 · realistic P50 · best P90</text>
+    <rect x="76" y="542" width="308" height="40" rx="5" class="row"/>
+    <text x="88" y="559" class="b">6  Risks &amp; verdict</text><text x="88" y="575" class="s">score, rules triggered, next experiment</text>
+  </g>
+
+  <rect x="60" y="612" width="340" height="88" rx="6" class="new"/>
+  <text x="76" y="636" class="b mono">localModel.js</text>
+  <text x="76" y="658" class="t">Same equations, one deterministic run.</text>
+  <text x="76" y="678" class="t">Used when the ML service is down.</text>
+
+  <!-- ===== Lane 2: API ===== -->
+  <rect x="470" y="120" width="400" height="600" rx="10" class="panel"/>
+  <text x="490" y="148" class="tag mono">02 · API</text>
+  <text x="490" y="172" class="lane">Express  :5000</text>
+  <rect x="490" y="192" width="360" height="64" rx="6" class="old"/>
+  <text x="506" y="216" class="s">EXISTING CORE</text>
+  <text x="506" y="238" class="t">requireAuth · llm.js router · /api/data</text>
+
+  <rect x="490" y="274" width="360" height="426" rx="6" class="new"/>
+  <text x="506" y="298" class="b mono">features/startup/  →  /api/startup/*</text>
+  <g>
+    <rect x="506" y="312" width="328" height="44" rx="5" class="row"/>
+    <text x="518" y="330" class="b mono">POST /ideas</text><text x="518" y="347" class="s">save intake to ideas table</text>
+    <rect x="506" y="362" width="328" height="44" rx="5" class="row"/>
+    <text x="518" y="380" class="b mono">POST /market</text><text x="518" y="397" class="s">one fixed-prompt LLM call → schema check → ranges</text>
+    <rect x="506" y="412" width="328" height="44" rx="5" class="row"/>
+    <text x="518" y="430" class="b mono">PUT /assumptions</text><text x="518" y="447" class="s">new version per edit, source tagged user / ai / template</text>
+    <rect x="506" y="462" width="328" height="44" rx="5" class="row"/>
+    <text x="518" y="480" class="b mono">POST /simulate</text><text x="518" y="497" class="s">validate → ML engine → store run</text>
+    <rect x="506" y="512" width="328" height="44" rx="5" class="row"/>
+    <text x="518" y="530" class="b mono">POST /explain</text><text x="518" y="547" class="s">LLM rewrites computed numbers as plain text only</text>
+  </g>
+  <g>
+    <rect x="506" y="572" width="104" height="112" rx="5" fill="#fff" stroke="#cfcfcf"/>
+    <text x="516" y="594" class="b mono">prompts/</text>
+    <text x="516" y="614" class="s">versioned</text><text x="516" y="630" class="s">in git, one</text><text x="516" y="646" class="s">file each</text>
+    <rect x="618" y="572" width="104" height="112" rx="5" fill="#fff" stroke="#cfcfcf"/>
+    <text x="628" y="594" class="b mono">schema.js</text>
+    <text x="628" y="614" class="s">rejects bad</text><text x="628" y="630" class="s">JSON, retries</text><text x="628" y="646" class="s">once, then</text><text x="628" y="662" class="s">shows error</text>
+    <rect x="730" y="572" width="104" height="112" rx="5" fill="#fff" stroke="#cfcfcf"/>
+    <text x="740" y="594" class="b mono">audit log</text>
+    <text x="740" y="614" class="s">prompt ver,</text><text x="740" y="630" class="s">model, raw</text><text x="740" y="646" class="s">reply, seed</text>
+  </g>
+
+  <!-- ===== Lane 3: ML engine ===== -->
+  <rect x="920" y="120" width="380" height="600" rx="10" class="panel"/>
+  <text x="940" y="148" class="tag mono">03 · SIMULATION ENGINE</text>
+  <text x="940" y="172" class="lane">FastAPI + numpy  :8000</text>
+  <rect x="940" y="192" width="340" height="64" rx="6" class="old"/>
+  <text x="956" y="216" class="s">EXISTING CORE</text>
+  <text x="956" y="238" class="t">main.py auto-loads app/features/*.py</text>
+
+  <rect x="940" y="274" width="340" height="426" rx="6" class="new"/>
+  <text x="956" y="298" class="b mono">features/startup.py · no AI inside</text>
+  <g>
+    <rect x="956" y="310" width="308" height="48" rx="5" class="row"/>
+    <text x="968" y="330" class="b">a  Validate inputs</text><text x="968" y="347" class="s">low ≤ likely ≤ high, units, bounds</text>
+    <rect x="956" y="364" width="308" height="48" rx="5" class="row"/>
+    <text x="968" y="384" class="b">b  Sample</text><text x="968" y="401" class="s">triangular draws, fixed seed, N = 2,000</text>
+    <rect x="956" y="418" width="308" height="48" rx="5" class="row"/>
+    <text x="968" y="438" class="b">c  Monthly model × 36</text><text x="968" y="455" class="s">acquire → churn → capacity → P&amp;L → cash</text>
+    <rect x="956" y="472" width="308" height="48" rx="5" class="row"/>
+    <text x="968" y="492" class="b">d  Scenarios</text><text x="968" y="509" class="s">P10 worst · P50 realistic · P90 best</text>
+    <rect x="956" y="526" width="308" height="48" rx="5" class="row"/>
+    <text x="968" y="546" class="b">e  Sensitivity</text><text x="968" y="563" class="s">±20% per input, tornado ranking</text>
+    <rect x="956" y="580" width="308" height="48" rx="5" class="row"/>
+    <text x="968" y="600" class="b">f  Risk rules</text><text x="968" y="617" class="s">LTV/CAC &lt; 1, runway &lt; 6 mo, margin &lt; 30%</text>
+    <rect x="956" y="634" width="308" height="52" rx="5" class="row"/>
+    <text x="968" y="654" class="b">g  Score &amp; verdict</text>
+    <text x="968" y="673" class="s">weighted rules → <tspan fill="#15803d" font-weight="600">Go</tspan> · <tspan fill="#b45309" font-weight="600">Test first</tspan> · <tspan fill="#b91c1c" font-weight="600">Rethink</tspan></text>
+  </g>
+
+  <!-- ===== Lane 4: Equations ===== -->
+  <rect x="1340" y="120" width="220" height="600" rx="10" class="panel"/>
+  <text x="1358" y="148" class="tag mono">04 · EQUATIONS</text>
+  <text x="1358" y="172" class="lane">Per month t</text>
+  <g class="mono">
+    <text x="1358" y="206" class="eq">new = spend / CAC</text>
+    <text x="1358" y="224" class="eq">    + organic · active</text>
+    <text x="1358" y="242" class="eq">new ≤ (SOM − active)·p</text>
+    <text x="1358" y="274" class="eq">demand ×= (price/ref)^−e</text>
+    <text x="1358" y="292" class="eq">CAC ×= 1 + competitor</text>
+    <text x="1358" y="324" class="eq">active = active·(1−churn)</text>
+    <text x="1358" y="342" class="eq">       + new</text>
+    <text x="1358" y="374" class="eq">units = min(demand, cap)</text>
+    <text x="1358" y="392" class="eq">lost  = demand − units</text>
+    <text x="1358" y="424" class="eq">rev  = units · price</text>
+    <text x="1358" y="442" class="eq">cost = fixed + var·units</text>
+    <text x="1358" y="460" class="eq">     + spend</text>
+    <text x="1358" y="492" class="eq">cash = cash + rev − cost</text>
+    <text x="1358" y="510" class="eq">fail if cash &lt; 0</text>
+    <text x="1358" y="542" class="eq">LTV = margin / churn</text>
+    <text x="1358" y="560" class="eq">payback = CAC / margin</text>
+  </g>
+  <text x="1358" y="600" class="s">Shown in the app next to</text>
+  <text x="1358" y="616" class="s">every result, so anyone</text>
+  <text x="1358" y="632" class="s">can check the maths.</text>
+  <text x="1358" y="664" class="s">Competitor shocks: random</text>
+  <text x="1358" y="680" class="s">price-war months per run.</text>
+
+  <!-- Lane wires -->
+  <line x1="422" y1="420" x2="468" y2="420" class="wire" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="445" y="410" class="s mono" text-anchor="middle">JSON</text>
+  <text x="445" y="440" class="s mono" text-anchor="middle">JWT</text>
+  <line x1="872" y1="484" x2="918" y2="484" class="wire" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="895" y="474" class="s mono" text-anchor="middle">HTTP</text>
+  <line x1="230" y1="596" x2="230" y2="610" class="wire2"/>
+
+  <!-- ===== Bottom row ===== -->
+  <rect x="40" y="760" width="380" height="140" rx="10" class="panel"/>
+  <text x="60" y="788" class="tag mono">DEGRADED MODES</text>
+  <text x="60" y="816" class="t">No LLM key → templates + manual entry</text>
+  <text x="60" y="842" class="t">ML service down → localModel.js</text>
+  <text x="60" y="868" class="t">No Supabase → demo data, browser only</text>
+
+  <rect x="470" y="760" width="400" height="140" rx="10" class="panel"/>
+  <text x="490" y="788" class="tag mono">05 · LLM PROVIDER</text>
+  <text x="490" y="812" class="b">via server/src/lib/llm.js (swappable)</text>
+  <text x="490" y="836" class="t">Called only by /market and /explain.</text>
+  <text x="490" y="858" class="t">Structured JSON in, schema-checked JSON out.</text>
+  <text x="490" y="880" class="t">Never computes results or decides the verdict.</text>
+
+  <rect x="920" y="760" width="640" height="140" rx="10" class="panel"/>
+  <text x="940" y="788" class="tag mono">06 · DATA · SUPABASE POSTGRES</text>
+  <text x="940" y="812" class="b">migration NNN_startup.sql · row-level security per user</text>
+  <g class="mono">
+    <text x="940" y="840" class="eq">ideas</text>
+    <text x="940" y="860" class="eq">assumptions (version, source)</text>
+    <text x="940" y="880" class="eq">market_analyses (prompt_ver, model, raw_json)</text>
+    <text x="1300" y="840" class="eq">simulation_runs (input_hash,</text>
+    <text x="1300" y="860" class="eq">  seed, n, summary)</text>
+    <text x="1300" y="880" class="eq">decisions (saved what-ifs)</text>
+  </g>
+
+  <path d="M670,722 V758" class="wire" marker-end="url(#arr)" marker-start="url(#arr)"/>
+  <path d="M800,722 V740 H1100 V758" class="wire" marker-end="url(#arr)"/>
+  <text x="950" y="734" class="s mono" text-anchor="middle">store runs + versions</text>
+
+  <!-- ===== Flow + principles ===== -->
+  <rect x="40" y="930" width="760" height="240" rx="10" class="new"/>
+  <text x="60" y="958" class="tag mono">REQUEST FLOW</text>
+  <text x="60" y="984" class="t"><tspan class="b">1</tspan>  Founder submits the idea → POST /ideas saves it.</text>
+  <text x="60" y="1006" class="t"><tspan class="b">2</tspan>  POST /market: one LLM call returns low / likely / high ranges with reasons; schema-checked and stored.</text>
+  <text x="60" y="1028" class="t"><tspan class="b">3</tspan>  Founder reviews and edits the assumptions sheet; every edit is a new version.</text>
+  <text x="60" y="1050" class="t"><tspan class="b">4</tspan>  POST /simulate: API validates, engine runs 2,000 seeded runs over 36 months.</text>
+  <text x="60" y="1072" class="t"><tspan class="b">5</tspan>  Engine returns monthly bands, scenarios, sensitivity, rules triggered and score.</text>
+  <text x="60" y="1094" class="t"><tspan class="b">6</tspan>  API stores the run (input hash + seed) and returns it to the dashboard.</text>
+  <text x="60" y="1116" class="t"><tspan class="b">7</tspan>  Optional POST /explain writes a plain-language summary from those numbers.</text>
+  <text x="60" y="1138" class="t"><tspan class="b">8</tspan>  Moving a slider repeats steps 4–6 (debounced 300 ms).</text>
+
+  <rect x="830" y="930" width="730" height="240" rx="10" fill="#111"/>
+  <text x="852" y="958" class="tag mono" style="fill:#aaa">WHY THERE IS NO BLACK BOX</text>
+  <g style="fill:#fff">
+    <text x="852" y="984" class="t" style="fill:#fff">·  No agents, no tool loops: the LLM is called in two places, once per request.</text>
+    <text x="852" y="1006" class="t" style="fill:#fff">·  The LLM only proposes inputs. It never computes results or picks the verdict.</text>
+    <text x="852" y="1028" class="t" style="fill:#fff">·  Every AI number is a labelled, editable range with its reasoning shown.</text>
+    <text x="852" y="1050" class="t" style="fill:#fff">·  The engine is plain numpy: same inputs + same seed → same output.</text>
+    <text x="852" y="1072" class="t" style="fill:#fff">·  The verdict is published rules and weights; each point links to its rule.</text>
+    <text x="852" y="1094" class="t" style="fill:#fff">·  Prompt version, model, raw reply and seed are stored, so any run can be replayed.</text>
+    <text x="852" y="1116" class="t" style="fill:#fff">·  Every stage is a pure function with unit tests on fixed inputs.</text>
+    <text x="852" y="1138" class="t" style="fill:#fff">·  Works with no LLM at all: templates + manual entry feed the same engine.</text>
+  </g>
+</svg>
