@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { AUDIT_TONE, LEVEL_TONE, STANCE_TONE, VERDICT_FOR_SCREEN, answered, councilToScreen, draftToScreen } from '../adapters.js'
+
+const cached = {
+  analysts: {
+    executioner: { headline: 'cached ex', points: ['a'], assumption: 'cac' },
+    microscope: { headline: 'cached mic', points: ['b'] },
+    forge: { headline: 'cached forge', points: ['c'] },
+    pricing: { headline: 'cached pricing', points: ['d'], prices: [{ mult: 1, label: 'Current', price: 229 }] },
+  },
+  judge: { verdict: 'Unproven', memo: 'cached memo', conditions: ['x'] },
+}
+const vote = { stance: 'Test first', confidence: 'Medium', reasons: ['r'], receipts: [] }
+const data = () => ({
+  council: {
+    status: { executioner: 'ok', customer: 'ok', positioning: 'ok', pricing: 'ok' },
+    executioner: { riskiestAssumption: 'cac', killTest: 'Run an ad test.', killLine: 'CAC above 400.', flaws: [{ flaw: 'No tested CAC', kind: 'fixable', fix: 'test' }, { flaw: 'Rent too high', kind: 'fatal', fix: 'none' }], verdict: 'CAC decides this.', finding: 'It drives 40%.', vote },
+    customer: { profiles: [{ id: 'late_shift_it_t1', weight: 0.7, job: 'Quick lunch', alternative: 'canteen', trigger: 'deadline' }], verdict: 'Office workers buy.', finding: 'Two profiles matter.', vote },
+    positioning: { realAlternative: 'Chains', bindingConstraint: 'Delivery speed decides.', adjacentSurfaces: [{ surface: 'Office catering', why: 'bulk', evidenceNeeded: 'trials' }], verdict: 'Chains are the rival.', finding: 'EatFit is closest.', vote },
+    pricing: { penetration: 199, value: 249, premium: 329, attacks: ['EatFit cuts to 199'], verdict: 'Price untested.', finding: 'Nobody paid 229.', vote },
+  },
+  competitors: [{ name: 'EatFit', price: 280, weakness: 'Price' }],
+  committee: { verdict: 'Invest', memo: 'Memo text.', conditions: ['Test CAC.'] },
+})
+
+test('a full response becomes the Council screen shape, with the AI marked', () => {
+  const s = councilToScreen(data(), cached, 229)
+  assert.deepEqual(Object.keys(s.analysts), ['executioner', 'microscope', 'forge', 'pricing'])
+  assert.equal(s.analysts.executioner.headline, 'CAC decides this.')
+  assert.equal(s.analysts.executioner.assumption, 'cac')
+  assert.ok(s.analysts.executioner.points.some((p) => /^Fatal: Rent too high/.test(p)))
+  assert.ok(s.analysts.executioner.points.some((p) => /^Fixable: No tested CAC/.test(p)))
+  assert.ok(s.analysts.executioner.points.length <= 5)
+  assert.match(s.analysts.microscope.points[1], /^Late shift it t1: Quick lunch/)
+  assert.ok(s.analysts.forge.points.some((p) => /^Binding constraint: Delivery speed/.test(p)))
+  assert.ok(s.analysts.forge.points.some((p) => /Possible second act \(unproven\): Office catering/.test(p)))
+  assert.deepEqual(s.analysts.forge.competitors, [{ name: 'EatFit', note: 'Price (about ₹280)' }])
+  assert.ok(Object.values(s.analysts).every((a) => a.fromAI && a.vote))
+})
+test('the pricing agent proposes prices; the screen gets multipliers of the base price for the engine to test', () => {
+  const p = councilToScreen(data(), cached, 229).analysts.pricing
+  assert.deepEqual(p.prices.map((x) => x.label), ['Penetration', 'Value', 'Premium'])
+  assert.deepEqual(p.prices.map((x) => x.price), [199, 249, 329])
+  assert.ok(Math.abs(p.prices[1].mult - 249 / 229) < 1e-12)
+})
+test('the committee verdict maps to the screen names, which the screen then caps with the engine', () => {
+  assert.deepEqual(VERDICT_FOR_SCREEN, { Invest: 'Viable', 'Test first': 'Unproven', Pass: 'Rethink' })
+  const d = data()
+  assert.equal(councilToScreen(d, cached, 229).judge.verdict, 'Viable')
+  d.committee.verdict = 'Pass'
+  assert.equal(councilToScreen(d, cached, 229).judge.verdict, 'Rethink')
+  assert.equal(councilToScreen(d, cached, 229).judge.memo, 'Memo text.')
+})
+test('a skipped agent keeps the screen\'s own figure-based version, so the screen is never half empty', () => {
+  const d = data()
+  d.council.status.positioning = 'skipped'; delete d.council.positioning
+  d.council.status.pricing = 'skipped'; delete d.council.pricing
+  delete d.committee
+  const s = councilToScreen(d, cached, 229)
+  assert.equal(s.analysts.forge, cached.analysts.forge)
+  assert.equal(s.analysts.pricing, cached.analysts.pricing)
+  assert.equal(s.judge, cached.judge)
+  assert.equal(s.analysts.executioner.fromAI, true)
+})
+test('no usable base price keeps the cached pricing instead of dividing by zero', () => {
+  assert.equal(councilToScreen(data(), cached, 0).analysts.pricing, cached.analysts.pricing)
+})
+test('answered counts the analysts and the committee', () => {
+  assert.deepEqual(answered(data()), { analysts: 4, judge: true })
+  const d = data(); d.council.status.positioning = 'skipped'; d.council.status.pricing = 'skipped'; delete d.committee
+  assert.deepEqual(answered(d), { analysts: 2, judge: false })
+  assert.deepEqual(answered(undefined), { analysts: 0, judge: false })
+})
+test('the Idea screen draft: sources become the screen tags and benchmark flags stay in the note', () => {
+  const d = draftToScreen({
+    name: 'Millet bowls', oneLiner: 'Healthy bowls', unit: 'order',
+    assumptions: [{ key: 'platformFee', low: 0.2, likely: 0.25, high: 0.3, source: 'benchmark', note: 'aggregator', flag: 'clamped to benchmark', ref: 'x' }, { key: 'cac', low: 100, likely: 200, high: 400, source: 'ai_guess', note: 'ads' }],
+    competitors: [{ name: 'EatFit', note: '' }], caveats: ['guess'],
+  })
+  assert.equal(d.one_liner, 'Healthy bowls')
+  assert.deepEqual(d.assumptions.map((a) => a.source), ['benchmark', 'ai'])
+  assert.equal(d.assumptions[0].note, 'aggregator · clamped to benchmark')
+  assert.equal(d.competitors[0].note, 'AI guess, please confirm')
+  assert.equal(draftToScreen(null), null)
+})
+test('every status the decision report can show has a badge tone, and words carry the meaning', () => {
+  for (const s of ['ok', 'watch', 'flag', 'not assessed']) assert.ok(AUDIT_TONE[s])
+  for (const s of ['High', 'Medium', 'Low', 'Not assessed']) assert.ok(LEVEL_TONE[s])
+  for (const s of ['Invest', 'Test first', 'Pass']) assert.ok(STANCE_TONE[s])
+})
