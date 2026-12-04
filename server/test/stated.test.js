@@ -44,3 +44,14 @@ test('questions: at most two, only for founder-only numbers the idea did not sta
   assert.deepEqual(questionsFor({ stated: [{ key: 'price' }], request: { capital: 500000 } }).map((q) => q.key), ['capacity', 'fixedCosts'])
   assert.match(questionsFor({ unit: 'subscriber' })[0].ask, /one subscription/)
 })
+test('a per-day or per-week figure for a monthly key becomes per month, whether or not the AI converted it', () => {
+  const idea = 'I can cook 120 meals a day and rent is ₹15,000 a month; ads ₹2,000 a week.'
+  const { facts } = verifyStated([
+    { key: 'capacity', value: 120, quote: '120 meals a day' }, // as written
+    { key: 'fixedCosts', value: 15000, quote: 'rent is ₹15,000 a month' },
+    { key: 'marketing', value: 8667, quote: 'ads ₹2,000 a week' }, // already converted
+  ], idea)
+  assert.deepEqual(facts.map((f) => [f.key, f.value]), [['capacity', 3600], ['fixedCosts', 15000], ['marketing', 8667]])
+  assert.equal(facts[0].converted, 'per day x 30')
+  assert.equal(verifyStated([{ key: 'price', value: 120, quote: '120 meals a day' }], idea).facts[0].value, 120) // price is not a monthly key
+})

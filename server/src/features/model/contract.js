@@ -96,7 +96,7 @@ export const BuildOut = z.object({
   competitors: z.array(Competitor),
   caveats: z.array(z.string()),
   // what the founder wrote, each checked word for word against the idea (stated.js), and up to two questions for the rest
-  stated: z.array(z.object({ key: z.string(), value: Num, quote: z.string() })).default([]),
+  stated: z.array(z.object({ key: z.string(), value: Num, quote: z.string(), converted: z.string().optional() })).default([]),
   questions: z.array(z.object({ key: z.string(), ask: z.string(), unit: z.string() })).default([]),
   status: z.enum(['ok', 'fallback']), // the v2 brief's name; `mode` is the same fact, named alike on every route
   mode: Mode,

@@ -7,7 +7,7 @@ import { AgentError } from './validate.js'
 import { issuesOf } from './schemas.js'
 import { ungrounded } from './grounding.js'
 
-export const PROMPT_VERSION = 'model-v2.1'
+export const PROMPT_VERSION = 'model-v2.2'
 
 export async function callAgent(def, ctx, { complete }) {
   const sent = def.input(ctx)

@@ -166,7 +166,7 @@ function Understood({ review, answers, setAnswers, onUse, onSkip }) {
             <li key={f.key} className="flex flex-wrap items-baseline gap-2 text-[13.5px]">
               <Badge tone="up">You said</Badge>
               <span className="font-medium">{keyLabel(f.key)}</span>
-              <span className="num">{showValue(f.key, f.value)}</span>
+              <span className="num">{showValue(f.key, f.value)}{f.converted && <span className="text-ink-3"> a month</span>}</span>
               <span className="text-ink-3">“{f.quote}”</span>
             </li>
           ))}

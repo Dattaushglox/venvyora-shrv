@@ -42,6 +42,16 @@ export function numbersIn(text) {
 
 const close = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 0.005)
 
+/** Keys the engine reads PER MONTH. A founder often writes them per day or per week ("120 meals a day"). */
+export const MONTHLY_KEYS = new Set(['capacity', 'fixedCosts', 'marketing'])
+const PERIOD = [
+  [/\b(a|per|each|every)\s+day\b|\bdaily\b|\/\s*day\b|\bper\s+diem\b/i, 30],
+  [/\b(a|per|each|every)\s+week\b|\bweekly\b|\/\s*week\b/i, 52 / 12],
+  [/\b(a|per|each|every)\s+year\b|\byearly\b|\bannual(ly)?\b|\/\s*year\b/i, 1 / 12],
+]
+/** How many per-month units one written unit is, for a monthly key: 30 for "a day", about 4.33 for "a week", 1/12 for "a year". */
+const toMonth = (key, quote) => (MONTHLY_KEYS.has(key) ? PERIOD.find(([r]) => r.test(quote))?.[1] ?? 1 : 1)
+
 /**
  * Checks the builder's `stated` claims against the idea text.
  * @returns { facts: [{ key, value, quote }], dropped: number }
@@ -53,20 +63,24 @@ export function verifyStated(claims, idea) {
   let dropped = 0
   for (const c of claims ?? []) {
     const key = String(c?.key ?? '')
-    const value = Number(c?.value)
     const quote = String(c?.quote ?? '').trim()
+    const k = toMonth(key, quote)
+    const written = numbersIn(quote)
+    let value = Number(c?.value)
+    // a per-day or per-week figure for a monthly key: accept it already converted, or convert the number as written
+    if (k !== 1 && written.some((n) => close(n, value)) && !written.some((n) => close(n * k, value))) value = Math.round(value * k)
     const limits = LIMITS[key] ?? PLAN_LIMITS[key]
     const ok = limits && !seen.has(key) && Number.isFinite(value) && value >= limits[0] && value <= limits[1]
-      && quote.length >= 2 && text.includes(squash(quote)) && numbersIn(quote).some((n) => close(n, value))
+      && quote.length >= 2 && text.includes(squash(quote)) && written.some((n) => close(n * k, value))
     if (!ok) { dropped++; continue }
     seen.add(key)
-    facts.push({ key, value, quote: quote.slice(0, 160) })
+    facts.push({ key, value, quote: quote.slice(0, 160), ...(k !== 1 ? { converted: k === 30 ? 'per day x 30' : k < 1 ? 'per year / 12' : 'per week x 4.33' } : {}) })
   }
   return { facts, dropped }
 }
 
 /** A stated fact as an assumption the founder owns: one value, their words as the note. */
-export const statedAssumption = ({ key, value, quote }) => ({ key, low: value, likely: value, high: value, source: 'your_input', quote, note: `You wrote: "${quote}"` })
+export const statedAssumption = ({ key, value, quote, converted }) => ({ key, low: value, likely: value, high: value, source: 'your_input', quote, note: `You wrote: "${quote}"${converted ? ` (${converted} = a month)` : ''}` })
 
 const UNIT_WORD = { order: 'order', customer: 'customer', subscriber: 'subscription' }
 /** Founder-only numbers, most important first, with the question the card asks. */
