@@ -1,0 +1,16 @@
+{
+  "template": "d2c",
+  "name": "D2C product: millet snacks, skincare",
+  "note": "Values copied from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Benchmark sources). `url` is null until someone copies the link from the PDF.",
+  "ranges": {
+    "cac": { "low": 85, "high": 650, "strict": false, "unit": "INR per new customer", "source": "ClickPost citing Growww Tech, State of Indian D2C 2026", "reliability": "Medium", "url": null, "note": "Organic ₹85, Meta ₹502, Google ₹650 per new customer. Paid acquisition above ₹650 is possible, so values outside are flagged, not clamped." }
+  },
+  "facts": [
+    { "label": "Return to origin (RTO)", "value": "COD 37.5%, prepaid 5.3%", "source": "ClickPost", "reliability": "Medium" },
+    { "label": "RTO at festive peak", "value": "39.2%, 21% after fixes", "source": "Unicommerce D2C report, April 2026", "reliability": "High (6,000+ brands)" },
+    { "label": "Payment gateway fees", "value": "1.8% to 2.5%", "source": "Base, D2C contribution margins", "reliability": "Medium" },
+    { "label": "Gross margin investors expect", "value": "55% to 75%", "source": "Base", "reliability": "Low to medium" },
+    { "label": "LTV:CAC and payback", "value": "target 3:1; payback under 12 months", "source": "Razorpay on CAC", "reliability": "Medium" },
+    { "label": "Scale reality", "value": "60% to 65% of Indian D2C brands stay in the ₹1 to 50 crore band", "source": "Entrepreneur India on DSG Consumer Partners", "reliability": "Medium to high" }
+  ]
+}

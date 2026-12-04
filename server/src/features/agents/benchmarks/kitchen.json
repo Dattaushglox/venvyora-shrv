@@ -1,0 +1,16 @@
+{
+  "template": "kitchen",
+  "name": "Local B2C: cloud kitchen",
+  "note": "Values copied from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Benchmark sources). `url` is null until someone copies the link from the PDF. Reliability is the plan's own rating.",
+  "ranges": {
+    "platformFee": { "low": 0.2, "high": 0.3, "strict": true, "unit": "fraction of order value", "source": "Petpooja cloud kitchen guide", "reliability": "Medium (POS vendor)", "url": null, "note": "Aggregator commission 20% to 30% per order; 18% GST is charged on top of the commission." },
+    "startupCost": { "low": 1000000, "high": 1500000, "strict": false, "unit": "INR, one-off", "source": "Petpooja, start a cloud kitchen 2026", "reliability": "Medium", "url": null, "note": "Setup cost 10 to 15 lakh; live in 30 to 45 days." }
+  },
+  "facts": [
+    { "label": "Food cost", "value": "about 30% to 32% of order value", "source": "Petpooja guide", "reliability": "Medium" },
+    { "label": "Packaging", "value": "about ₹14 per order (example)", "source": "Petpooja guide", "reliability": "Medium" },
+    { "label": "Net margin, well run", "value": "15% to 25%", "source": "Petpooja calculator", "reliability": "Medium" },
+    { "label": "First-year shutdown rate", "value": "25% to 30%; about 50% unprofitable in big metros", "source": "Petpooja citing BBFT 2024 and NRAI", "reliability": "Medium (secondary citation)" },
+    { "label": "Listed restaurant peers, net margin", "value": "9.37% (US listed, Jan 2026). Sanity check only", "source": "Damodaran, NYU Stern", "reliability": "High, but US data" }
+  ]
+}
