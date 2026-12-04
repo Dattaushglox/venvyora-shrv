@@ -7,6 +7,8 @@
  *   POST /panel         F8   { context, template, profiles? }         20 synthetic buyers, two-step interviews
  *   POST /experiments   F9   { context, targets? }                     three cheap tests for the riskiest assumptions
  *   POST /committee     F10  { context, council?, panel?, council_providers? }   verdict capped by context.outcome_class
+ *   POST /decide        { context, council?, panel?, committee? }   final decision engine: weighs the agents' votes, applies hard rules, writes the prediction report (pure code)
+ *   POST /predict       { context, template }                       runs council, panel and committee best-effort, then decides: one call, one prediction report
  *   POST /confidence    { context, council?, panel?, committee? }   confidence report in words and facts, no score; pure code, no AI call
  *
  * `context` is the client's aiContext(venture, results) plus outcome_class (Fragile | Unproven | Viable | Resilient).
@@ -25,6 +27,7 @@ import { runCouncil } from './council.js'
 import { runPanel } from './panel.js'
 import { sameFamily } from './committee.js'
 import { confidenceReport } from './confidence.js'
+import { decide } from './decide.js'
 
 const router = Router()
 router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Wait a minute and try again.' } }))
@@ -111,11 +114,36 @@ router.post('/committee', requireAuth, async (req, res) => {
   } catch (e) { fail(res, e) }
 })
 
+const block = (v, depth) => (v && typeof v === 'object' ? deepClean(v, depth) : null)
+const extrasOf = (b) => ({ council: block(b.council, 6), panel: block(b.panel, 4), committee: block(b.committee, 5) })
+
 router.post('/confidence', requireAuth, (req, res) => {
   try {
+    res.json({ data: confidenceReport(cleanContext(req.body), extrasOf(req.body)) })
+  } catch (e) { fail(res, e) }
+})
+
+router.post('/decide', requireAuth, (req, res) => {
+  try {
+    res.json({ data: decide(cleanContext(req.body), extrasOf(req.body)) })
+  } catch (e) { fail(res, e) }
+})
+
+/** One call: council, panel and committee run best-effort (a failure is reported, never fatal), then the engine decides. */
+router.post('/predict', requireAuth, async (req, res) => {
+  try {
     const ctx = cleanContext(req.body)
-    const block = (v, depth) => (v && typeof v === 'object' ? deepClean(v, depth) : null)
-    res.json({ data: confidenceReport(ctx, { council: block(req.body.council, 4), panel: block(req.body.panel, 3), committee: block(req.body.committee, 4) }) })
+    const template = templateOf(req.body)
+    const notes = []
+    let council = null, panel = null, committeeOut = null
+    try { council = (await runCouncil(ctx, template, { complete, log: audit(req) })).council } catch (e) { notes.push(`Council unavailable: ${publicError(e)}`) }
+    try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
+    try {
+      const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
+      audit(req)(r.meta)
+      committeeOut = r.out
+    } catch (e) { notes.push(`Committee unavailable: ${publicError(e)}`) }
+    res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), notes } })
   } catch (e) { fail(res, e) }
 })
 
