@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = /YOUR-PROJECT/i.test(process.env.SUPABASE_URL || '') ? '' : process.env.SUPABASE_URL
+/** The project URL as Supabase wants it: https://<ref>.supabase.co. A pasted "API URL" (…/rest/v1/) or a trailing slash is trimmed. */
+export const projectUrl = (v) => String(v || '').trim().replace(/^["']|["']$/g, '').replace(/\/(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '')
+const url = /YOUR-PROJECT/i.test(process.env.SUPABASE_URL || '') ? '' : projectUrl(process.env.SUPABASE_URL)
 const service = process.env.SUPABASE_SERVICE_ROLE_KEY
 
 // Service-role client: bypasses RLS. SERVER ONLY — never ship this key to the client.

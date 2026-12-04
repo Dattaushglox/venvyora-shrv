@@ -32,7 +32,7 @@ Settings → **System status** in the app tells you exactly what's still missing
 6. Open http://localhost:5173 → sign up → **Settings → System status**. Every row should be green. Press **Send a test prompt**.
 7. **Import → Use the sample statement**. Expect 961 rows, 10 flagged, every step marked "ML service".
 
-Model IDs checked on Dec 4 2026: Groq `llama-3.3-70b-versatile` and `openai/gpt-oss-120b` are production;
+Model IDs checked on Dec 5 2026: Groq `openai/gpt-oss-120b` and `openai/gpt-oss-20b` are live (`llama-3.3-70b-versatile` was retired);
 Gemini `gemini-3.6-flash` is the stable Flash. Change any of them in `server\.env` (`LLM_ROUTE_*`) without touching code.
 
 ## B. GitHub (≈5 min)

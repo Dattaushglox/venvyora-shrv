@@ -7,7 +7,7 @@
  *  • A "task" (chat | reason | json | fast) maps to an ORDERED list of provider:model.
  *    If a provider has no key, it's skipped. If a call fails or times out, the next one is tried.
  *  • Change routes from .env without touching code:
- *      LLM_ROUTE_CHAT=groq:llama-3.3-70b-versatile,gemini:gemini-3.6-flash
+ *      LLM_ROUTE_CHAT=groq:openai/gpt-oss-120b,gemini:gemini-3.6-flash
  *
  *  Usage:
  *    const { text, provider, model } = await complete({ task: 'chat', messages })
@@ -65,13 +65,14 @@ function vertexModel(p, model) {
 // Defaults. Vertex (Gemini on the team's Google Cloud project, Mumbai first) leads the structured routes because it has the
 // highest limits and lowest latency from India; the AI Studio key and Groq follow as fallbacks, so whichever key exists answers.
 // gemini-3.5-flash on Vertex: 3.6 Flash answered 404 on the team project (Dec 2026). Groq leads `fast`: it replies quickest.
+// Groq retired llama-3.3-70b-versatile (404 model_not_found, checked 5 Dec 2026); its live models are openai/gpt-oss-120b and -20b.
 // Any provider without a key is skipped. Override any route in .env (LLM_ROUTE_<TASK>).
 const VERTEX = 'vertex:google/gemini-3.5-flash,vertex:google/gemini-3.5-flash|global'
 const DEFAULT_ROUTES = {
-  fast:   `groq:llama-3.3-70b-versatile,${VERTEX},gemini:gemini-3.6-flash`,
-  chat:   `${VERTEX},gemini:gemini-3.6-flash,groq:llama-3.3-70b-versatile,openrouter:openrouter/auto`,
+  fast:   `groq:openai/gpt-oss-20b,${VERTEX},gemini:gemini-3.6-flash`,
+  chat:   `${VERTEX},gemini:gemini-3.6-flash,groq:openai/gpt-oss-120b,openrouter:openrouter/auto`,
   reason: `${VERTEX},gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5,groq:openai/gpt-oss-120b`,
-  json:   `${VERTEX},gemini:gemini-3.6-flash,groq:llama-3.3-70b-versatile`,
+  json:   `${VERTEX},gemini:gemini-3.6-flash,groq:openai/gpt-oss-120b`,
   vision: `${VERTEX},gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5`, // must accept image input
 }
 

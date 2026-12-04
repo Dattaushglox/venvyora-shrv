@@ -15,3 +15,9 @@ test('every benchmark range and fact has an https link; ranges also name a sourc
     for (const f of pack.facts) assert.match(f.url ?? '', /^https:\/\//, `${t} fact "${f.label}" has a link`)
   }
 })
+
+test('a pasted Supabase API URL (…/rest/v1/) or a trailing slash is trimmed to the project URL', async () => {
+  const { projectUrl } = await import('../src/lib/supabase.js')
+  for (const v of ['https://abc.supabase.co', 'https://abc.supabase.co/', 'https://abc.supabase.co/rest/v1/', ' "https://abc.supabase.co/rest/v1" ', 'https://abc.supabase.co/auth/v1/'])
+    assert.equal(projectUrl(v), 'https://abc.supabase.co')
+})
