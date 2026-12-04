@@ -7,11 +7,11 @@
  *   F2  customer      Customer Microscope   (council, in parallel)     task: council
  *   F2  positioning   Positioning Forge     (council, in parallel)     task: council
  *   F2  pricing       Pricing Adversary     (council, in parallel)     task: council
- *   F9  experiments   three cheap tests for the riskiest assumptions   task: fast
+ *   F9  experiments   three cheap tests for the riskiest assumptions   task: experiments
  *   F10 committee     investment-committee judge, verdict capped       task: committee
  *
- * "council" and "committee" are routes in the LLM router. Defaults below put different model families first, so the
- * judge is not grading its own work; set LLM_ROUTE_COUNCIL / LLM_ROUTE_COMMITTEE in server/.env to change them.
+ * "council", "committee", "panel" and "experiments" are routes in the LLM router, with defaults in routes.js (Vertex AI
+ * first; council on Gemini, the judge on Claude, so it is not grading its own family). Override in server/.env.
  */
 import { buildOut, committeeOut, customerOut, executionerOut, experimentsOut, positioningOut, pricingOut } from './schemas.js'
 import { AgentError, clamp, founderPrice, round, safeKey, str } from './validate.js'
@@ -19,8 +19,7 @@ import { LIMITS, benchmarkFor } from './benchmarks.js'
 import { capVerdict } from './committee.js'
 import { BUILDER, COMMITTEE, CUSTOMER, EXECUTIONER, EXPERIMENTS, POSITIONING, PRICING } from './prompts.js'
 
-process.env.LLM_ROUTE_COUNCIL ??= 'anthropic:claude-sonnet-5-5,gemini:gemini-3.6-flash'
-process.env.LLM_ROUTE_COMMITTEE ??= 'gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5'
+import './routes.js' // sets the council / committee / panel / experiments route defaults (Vertex AI first)
 
 const keysOf = (ctx) => ctx.assumptions.map((a) => a.key)
 const only = (ctx, ...keys) => ctx.assumptions.filter((a) => keys.includes(a.key))
@@ -137,7 +136,7 @@ export const committee = {
 export const experiments = {
   id: 'experiments',
   name: 'Experiment ideas',
-  task: 'fast',
+  task: 'experiments',
   maxTokens: 800,
   schema: experimentsOut,
   system: EXPERIMENTS,

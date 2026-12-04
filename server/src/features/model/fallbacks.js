@@ -29,7 +29,7 @@ export const libraryFor = (key) => LIBRARY[key] ?? null
 export function fallbackNote(task) {
   return getRoute(task).length
     ? 'The AI did not give a usable answer, so this was built from your figures without AI. Try again in a minute.'
-    : 'No AI key is set in server/.env, so this was built from your figures without AI. Add a key to get the AI version.'
+    : 'No AI provider is set up in server/.env (VERTEX_PROJECT for Vertex AI, or an API key), so this was built from your figures without AI.'
 }
 
 // ── formatting: figures shown exactly as the sheet holds them ──

@@ -232,16 +232,31 @@ test('the committee is told its ceiling, and its answer carries receipts, disagr
 test('an unknown verdict word is rejected, not trusted', async () => {
   await assert.rejects(callAgent(committee, ctx(), { complete: fake({ committee: { ...GOOD.committee, verdict: 'Definitely invest' } }) }), AgentError)
 })
-test('sameFamily flags a judge served by the council provider', () => {
+test('sameFamily compares model families, not provider names', () => {
   assert.equal(sameFamily('gemini', 'gemini'), true)
   assert.equal(sameFamily('anthropic', 'gemini'), false)
   assert.equal(sameFamily(null, 'gemini'), false)
+  assert.equal(sameFamily('gemini:gemini-3.6-flash', 'vertex:google/gemini-3.6-flash|global'), true) // same family, other door
+  assert.equal(sameFamily('vertex:google/gemini-3.6-flash', 'vertex-claude:claude-sonnet-5-5'), false) // both Vertex, different families
+  assert.equal(sameFamily('anthropic:claude-sonnet-5-5', 'vertex-claude:claude-sonnet-5-5'), true)
+  assert.equal(sameFamily('groq:llama-3.3-70b-versatile', 'vertex:google/gemini-3.6-flash'), false)
 })
-test('the council and the committee use different routes, with different first choices', () => {
+test('routes: Vertex first everywhere; the council on Gemini and the judge on Claude, different families first', () => {
   assert.equal(executioner.task, 'council')
   assert.equal(committee.task, 'committee')
-  assert.match(process.env.LLM_ROUTE_COUNCIL, /^anthropic:/)
-  assert.match(process.env.LLM_ROUTE_COMMITTEE, /^gemini:/)
+  assert.equal(experiments.task, 'experiments')
+  for (const r of ['COUNCIL', 'COMMITTEE', 'PANEL', 'EXPERIMENTS']) assert.match(process.env[`LLM_ROUTE_${r}`], /^vertex(-claude)?:/, r)
+  const first = (r) => process.env[`LLM_ROUTE_${r}`].split(',')[0]
+  assert.equal(sameFamily(first('COUNCIL'), first('COMMITTEE')), false)
+  // every route ends with providers outside Vertex, so a teammate without Google Cloud still gets AI answers
+  for (const r of ['COUNCIL', 'COMMITTEE', 'PANEL', 'EXPERIMENTS']) assert.ok(process.env[`LLM_ROUTE_${r}`].split(',').some((e) => !e.startsWith('vertex')), r)
+})
+
+test('the panel interviews use their own route, so the shared "fast" route of other features is untouched', async () => {
+  clearPanelCache()
+  const tasks = new Set()
+  await runPanel(ctx(), 100, { template: 'kitchen', library: [sourced('a')], seats: 4, complete: async (o) => { tasks.add(o.task); return panelFake()(o) } })
+  assert.deepEqual([...tasks], ['panel'])
 })
 
 // ── experiments ─────────────────────────────────────────────────────────────────────────────────────
@@ -534,7 +549,7 @@ test('with no API key every AI route returns a fallback, and bad requests are st
   const build = await post('/build', { idea: 'Healthy millet bowls for office workers in OMR', template: 'kitchen', price: 249 })
   assert.equal(build.code, 200)
   assert.equal(build.json.data.mode, 'fallback')
-  assert.match(build.json.data.note, /No AI key/)
+  assert.match(build.json.data.note, /No AI provider is set up/)
   assert.equal(build.json.meta.fallback, true)
 
   const council = await post('/council', fullBody())

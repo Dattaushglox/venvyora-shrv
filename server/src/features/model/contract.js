@@ -63,7 +63,7 @@ export const ExperimentsIn = withContext({ targets: z.array(z.string().max(40)).
 export const CommitteeIn = withContext({
   council: z.record(z.string(), z.unknown()).optional(),
   panel: z.record(z.string(), z.unknown()).optional(),
-  council_providers: z.array(z.string().max(30)).max(8).optional(),
+  council_providers: z.array(z.string().max(80)).max(8).optional(), // "provider" or "provider:model", from /council's agents[]
 }).transform((b) => ({ ctx: cleanContext(b), council: b.council ?? null, panel: b.panel ?? null, councilProviders: b.council_providers ?? [] }))
 
 // ── responses ──────────────────────────────────────────────────────────────────────────────────────

@@ -77,11 +77,11 @@ async function interviewOne(person, ctx, price, complete) {
   delete traits.label
   const q1 = { person: traits, product, ...PANEL_STEP1, reply_shape: { tooCheap: 0, cheap: 0, expensive: 0, tooExpensive: 0 } }
   const m1 = [{ role: 'user', content: JSON.stringify(q1) }]
-  const r1 = await complete({ task: 'fast', system: PANEL_PERSONA, messages: m1, maxTokens: 200, temperature: 0 })
+  const r1 = await complete({ task: 'panel', system: PANEL_PERSONA, messages: m1, maxTokens: 200, temperature: 0 })
   const s1 = panelStep1.safeParse(r1.data)
   if (!s1.success) return null
   const q2 = { price_inr: Math.round(price), question: PANEL_STEP2, reply_shape: { would_buy: true, first_month_orders: 0, reason: '', would_change_mind: '' } }
-  const r2 = await complete({ task: 'fast', system: PANEL_PERSONA, messages: [...m1, { role: 'assistant', content: JSON.stringify(s1.data) }, { role: 'user', content: JSON.stringify(q2) }], maxTokens: 250, temperature: 0 })
+  const r2 = await complete({ task: 'panel', system: PANEL_PERSONA, messages: [...m1, { role: 'assistant', content: JSON.stringify(s1.data) }, { role: 'user', content: JSON.stringify(q2) }], maxTokens: 250, temperature: 0 })
   const s2 = panelStep2.safeParse(r2.data)
   if (!s2.success) return null
   const out = { person, answers: s1.data, buy: { ...s2.data, first_month_orders: s2.data.would_buy ? clamp(s2.data.first_month_orders, 0, 60) : 0 } }
