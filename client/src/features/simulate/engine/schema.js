@@ -80,7 +80,7 @@ export const BusinessModel = z
     experiments: z.array(z.object({ assumption: Key, n: z.number().int().positive(), k: z.number().int().min(0) })).default([]),
     strategies: z.array(z.any()).default([]),
     committee: z.any().optional(),
-    bass: z.object({ p: z.number().positive(), q: z.number().min(0) }).optional(), // innovators and imitators; defaults p = 0.03, q = 0.38
+    bass: z.object({ p: z.number().positive(), q: z.number().min(0), replenish: z.boolean().optional() }).optional(), // innovators and imitators; defaults p = 0.03, q = 0.38; replenish lets churned customers rejoin the pool
     elasticity: z.number().min(0).max(6).optional(), // price sensitivity when no panel exists; default 1.5
   })
   .superRefine((m, ctx) => {
