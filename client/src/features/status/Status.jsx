@@ -3,6 +3,7 @@ import { RefreshCw, Check, X, Minus, Loader2, ExternalLink, Zap } from 'lucide-r
 import { Card, CardHead, Button, Badge, cx } from '@/components/ui/index.jsx'
 import { isDemo } from '@/lib/supabase.js'
 import { useVenture } from '@/lib/venture.jsx'
+import { engineV2On } from '../simulate/engine/flag.js'
 
 const BASE = import.meta.env.VITE_API_URL || ''
 const get = async (p) => {
@@ -82,7 +83,7 @@ export default function Status() {
             fix="Add GROQ_API_KEY and GEMINI_API_KEY to server/.env and restart the server. Both have free tiers." />
           <Row state={s.ml} title="ML service (FastAPI, port 8000)" detail={s.ml === 'ok' ? 'Reachable' : 'Imports still work in the browser, with rules only'}
             fix="Run setup.bat once, then npm run dev — it starts the ML service too." />
-          <Row state={results ? 'ok' : 'off'} title="Simulation engine" detail={results ? `In-browser engine · ${results.mc.runs.toLocaleString('en-IN')} runs · ${ventures.length} idea${ventures.length > 1 ? 's' : ''} saved in this browser` : 'Not running'} fix="Open New idea and pick a sample startup." />
+          <Row state={results ? 'ok' : 'off'} title="Simulation engine" detail={results ? `${engineV2On() ? 'In-browser engine v2 (flag on; localStorage vy.engine = v2)' : 'In-browser engine v1 (set localStorage vy.engine to v2 to try the new engine)'} · ${results.mc.runs.toLocaleString('en-IN')} runs · ${ventures.length} idea${ventures.length > 1 ? 's' : ''} saved in this browser` : 'Not running'} fix="Open New idea and pick a sample startup." />
         </ul>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-rule pt-4">
           <Button onClick={testAI} disabled={s.ai !== 'ok' || test?.state === 'wait'}>
