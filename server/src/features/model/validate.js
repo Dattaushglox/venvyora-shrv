@@ -34,8 +34,19 @@ export const normTemplate = (t) => TEMPLATE_ALIASES[t] ?? null
 
 /** The v2 plan's four outcome classes, lowest to highest. The client's older names map onto them. */
 export const OUTCOME_CLASSES = ['Fragile', 'Unproven', 'Viable', 'Resilient']
-const LEGACY_CLASS = { Rethink: 'Fragile', Risky: 'Fragile' }
-export const toOutcomeClass = (v) => (OUTCOME_CLASSES.includes(v) ? v : LEGACY_CLASS[v] ?? null)
+/**
+ * Client verdicts (client/src/lib/sim/next.js verdictOf) onto plan classes (plan p.15):
+ *   Rethink (survival < 45%)          -> Fragile
+ *   Risky   (survival 45% to 70%)     -> Unproven if evidence < 40, Viable if evidence >= 40 (the plan's rules for 40-70%);
+ *                                        Fragile when no Evidence Score is sent, the cautious choice
+ *   Unproven / Viable                 -> same name (the client's thresholds are stricter, so this never flatters)
+ */
+export function toOutcomeClass(v, evidencePct = null) {
+  if (OUTCOME_CLASSES.includes(v)) return v
+  if (v === 'Rethink') return 'Fragile'
+  if (v === 'Risky') return evidencePct === null ? 'Fragile' : evidencePct < 40 ? 'Unproven' : 'Viable'
+  return null
+}
 
 const MAX_CONTEXT_CHARS = 60_000
 
@@ -44,12 +55,12 @@ const MAX_CONTEXT_CHARS = 60_000
  * Rebuilt field by field, so extra or hostile fields never reach a prompt.
  */
 export function cleanContext(body) {
-  const c = body?.context
+  const c = body?.context ?? body?.input // `input` is what the Council screen sends today
   if (!isObj(c)) throw new AgentError('Send { "context": <aiContext> }.', 400)
   if (JSON.stringify(c).length > MAX_CONTEXT_CHARS) throw new AgentError('Context is too large.', 400)
   if (!isObj(c.idea) || !isObj(c.results)) throw new AgentError('context.idea and context.results are required.', 400)
   if (!Array.isArray(c.assumptions) || c.assumptions.length === 0 || c.assumptions.length > 40) throw new AgentError('context.assumptions must be a list of 1 to 40 items.', 400)
-  const outcome = toOutcomeClass(str(c.outcome_class ?? c.engine_verdict, 20))
+  const outcome = toOutcomeClass(str(c.outcome_class ?? c.engine_verdict, 20), num(c.results?.evidence_score_pct))
   if (!outcome) throw new AgentError(`context.outcome_class must be one of ${OUTCOME_CLASSES.join(', ')}.`, 400)
 
   const assumptions = c.assumptions.map((a) => {

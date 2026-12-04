@@ -1,6 +1,6 @@
 /*
  * Non-AI fallbacks. When the AI is missing (no key) or gives nothing usable, every route still answers, in the same
- * shape as the AI answer, with `status: "fallback"` and a `note` that says why. Nothing here invents a figure:
+ * shape as the AI answer, with `mode: "fallback"` and a `note` that says why. Nothing here invents a figure:
  *
  *   build        the template's SAMPLE model (tagged "sample"), the founder's own price, strict benchmark bands applied
  *   council      built from the simulation figures: Executioner from the tornado, Positioning from the sheet's
@@ -114,7 +114,7 @@ export function buildFallback(request, note) {
       `These are sample figures from a ${sample.name.toLowerCase()}, not estimates for your idea. Replace each one before trusting the result.`,
       ...priceMismatch(request.price, sample),
     ],
-    status: 'fallback',
+    mode: 'fallback',
     note,
   }
 }
@@ -191,7 +191,7 @@ export function councilFallback(ctx, note) {
       cards.push({ id, name: NAMES[id], status: 'skipped', note: why[id] })
     }
   }
-  return { council, competitors: council.positioning?.competitors ?? [], cards, agents: [], complete: false, status: 'fallback', note }
+  return { council, competitors: council.positioning?.competitors ?? [], cards, agents: [], complete: false, mode: 'fallback', note }
 }
 
 // ── F9 · experiments ──────────────────────────────────────────────────────────────────────────────
@@ -201,7 +201,7 @@ export function experimentsFallback(targets, note) {
     .map((key) => [key, libraryFor(key)])
     .filter(([, t]) => t)
     .map(([key, t]) => ({ assumption: key, test: `${t.title}: ${t.how}`, durationDays: t.days, costInr: t.cost, passIf: t.pass, source: 'library' }))
-  return { targets, experiments, status: 'fallback', note }
+  return { targets, experiments, mode: 'fallback', note }
 }
 
 // ── F10 · committee ───────────────────────────────────────────────────────────────────────────────
@@ -258,6 +258,6 @@ export function committeeFallback(ctx, note) {
     verdict, model_verdict: null, max_verdict: ceiling, capped: false,
     memo, receipts, disagreements, riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions,
     judge: null, sameFamilyAsCouncil: false, notes: [note],
-    status: 'fallback', note,
+    mode: 'fallback', note,
   }
 }

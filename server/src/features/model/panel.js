@@ -12,6 +12,7 @@ import { audienceLibrary, isSourced } from './audiences.js'
 import { panelStep1, panelStep2 } from './schemas.js'
 import { AgentError, clamp, round } from './validate.js'
 import { PROMPT_VERSION } from './run.js'
+import { PANEL_PERSONA, PANEL_STEP1, PANEL_STEP2 } from './prompts.js'
 
 export const PANEL_LABEL = 'Synthetic panel: a first read, not real demand.'
 const SEATS = { kitchen: 20, d2c: 20, saas: 12 } // B2B intent from synthetic buyers is less reliable: fewer seats, stronger discount
@@ -66,7 +67,6 @@ export function buildIndividuals(profile, n, rand) {
 }
 
 // ── interviews ──
-const PERSONA_SYSTEM = `You are role-playing one real person, described in the JSON. Answer exactly as that person would, within their own income and spending. Never mention that you are an AI. Reply with ONLY one JSON object, no prose.`
 const cache = new Map() // same person + same price + same prompt version: same answer (also saves free-tier calls)
 
 async function interviewOne(person, ctx, price, complete) {
@@ -75,17 +75,13 @@ async function interviewOne(person, ctx, price, complete) {
   if (cache.has(key)) return cache.get(key)
   const traits = { ...person }
   delete traits.label
-  const q1 = { person: traits, product, task: 'Answer in rupees per unit. No price has been shown to you.', questions: {
-    tooCheap: 'At what price would it be so cheap that you would doubt the quality?',
-    cheap: 'At what price would it feel like a bargain?',
-    expensive: 'At what price would it start to feel expensive, but you would still consider it?',
-    tooExpensive: 'At what price would it be too expensive to consider?' }, reply_shape: { tooCheap: 0, cheap: 0, expensive: 0, tooExpensive: 0 } }
+  const q1 = { person: traits, product, ...PANEL_STEP1, reply_shape: { tooCheap: 0, cheap: 0, expensive: 0, tooExpensive: 0 } }
   const m1 = [{ role: 'user', content: JSON.stringify(q1) }]
-  const r1 = await complete({ task: 'fast', system: PERSONA_SYSTEM, messages: m1, maxTokens: 200, temperature: 0 })
+  const r1 = await complete({ task: 'fast', system: PANEL_PERSONA, messages: m1, maxTokens: 200, temperature: 0 })
   const s1 = panelStep1.safeParse(r1.data)
   if (!s1.success) return null
-  const q2 = { price_inr: Math.round(price), question: 'The product is priced at price_inr per unit. Would you buy it? If yes, how many units in your first month? Why, and what would change your mind?', reply_shape: { would_buy: true, first_month_orders: 0, reason: '', would_change_mind: '' } }
-  const r2 = await complete({ task: 'fast', system: PERSONA_SYSTEM, messages: [...m1, { role: 'assistant', content: JSON.stringify(s1.data) }, { role: 'user', content: JSON.stringify(q2) }], maxTokens: 250, temperature: 0 })
+  const q2 = { price_inr: Math.round(price), question: PANEL_STEP2, reply_shape: { would_buy: true, first_month_orders: 0, reason: '', would_change_mind: '' } }
+  const r2 = await complete({ task: 'fast', system: PANEL_PERSONA, messages: [...m1, { role: 'assistant', content: JSON.stringify(s1.data) }, { role: 'user', content: JSON.stringify(q2) }], maxTokens: 250, temperature: 0 })
   const s2 = panelStep2.safeParse(r2.data)
   if (!s2.success) return null
   const out = { person, answers: s1.data, buy: { ...s2.data, first_month_orders: s2.data.would_buy ? clamp(s2.data.first_month_orders, 0, 60) : 0 } }
