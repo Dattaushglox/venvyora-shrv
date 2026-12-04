@@ -9,6 +9,7 @@ import { subRng } from './rng.js'
 import { posteriors, drawAssumption } from './bayes.js'
 
 export const SURVIVAL_MONTH = 24
+export const MAX_RUNS = 50_000 // a bad request cannot freeze the worker
 const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now())
 
 /** One set of raw draws for run i. `pins` overrides chosen keys (after drawing them, so the streams stay aligned). */
@@ -27,6 +28,7 @@ const band = (s) => ({ p10: pctOf(s, 0.1), p50: pctOf(s, 0.5), p90: pctOf(s, 0.9
 
 export function monteCarlo(model, opts = {}) {
   const { runs = 5000, seed = 7, shocks, scenario, policy, pins } = opts
+  if (!Number.isInteger(runs) || runs < 1 || runs > MAX_RUNS) throw new Error(`runs must be a whole number from 1 to ${MAX_RUNS}`)
   const t0 = now()
   const H = model.horizonMonths ?? 36
   const sm = Math.min(SURVIVAL_MONTH, H)
@@ -61,13 +63,22 @@ export function monteCarlo(model, opts = {}) {
   const survival = survivalCurve[sm - 1]
 
   const bands = { cash: [], revenue: [], profit: [] }
+  // median customers among businesses still trading that month (dead runs hold 0 customers and would drag the median
+  // to zero once half the runs have failed, so no failure could ever be labelled "demand")
   const medianActive = []
   for (let m = 0; m < H; m++) {
     bands.cash.push({ m: m + 1, ...band(sorted(cash[m])) })
     bands.revenue.push({ m: m + 1, ...band(sorted(revenue[m])) })
     bands.profit.push({ m: m + 1, ...band(sorted(profit[m])) })
-    medianActive.push(pctOf(sorted(active[m]), 0.5))
+    const trading = []
+    for (let i = 0; i < runs; i++) if (failedAt[i] === 0 || failedAt[i] >= m + 1) trading.push(active[m][i])
+    medianActive.push(trading.length ? pctOf(sorted(trading), 0.5) : 0)
   }
+
+  // default alive: the business reaches break-even before it runs out of money. Judged across all runs, not on one median run.
+  let aliveCount = 0
+  for (let i = 0; i < runs; i++) if (breakEven[i] && (failedAt[i] === 0 || breakEven[i] < failedAt[i])) aliveCount++
+  const defaultAliveShare = aliveCount / runs
 
   // representative runs: the ones at P90, P50 and P10 of month-24 cash
   const order = Array.from({ length: runs }, (_, i) => i).sort((a, b) => cashSm[a] - cashSm[b])
@@ -85,11 +96,12 @@ export function monteCarlo(model, opts = {}) {
   const beSorted = Float64Array.from(Array.from(breakEven, (x) => (x === 0 ? Infinity : x))).sort()
   const bePct = (q) => { const x = pctOf(beSorted, q); return Number.isFinite(x) ? x : null }
 
-  // payback: after the deepest dip, the first month cash is back at its starting level
+  // payback: after the deepest dip, the first month cash is back at everything put in so far (founder cash plus funding
+  // received), so an investor's cheque is never mistaken for the business paying itself back
   const startCash = model.capital.founderCash
-  const rc = realistic.result.cash
+  const rc = realistic.result.cash, rf = realistic.result.funded
   const lowIdx = rc.indexOf(Math.min(...rc))
-  const payback = (() => { for (let m = lowIdx; m < H; m++) if (rc[m] >= startCash) return m + 1; return null })()
+  const payback = (() => { for (let m = lowIdx; m < H; m++) if (rc[m] >= startCash + rf[m]) return m + 1; return null })()
 
   const limits = ['capacity', 'marketing', 'cash']
   const bottlenecks = { none: 0, medianMonth: {} }
@@ -111,7 +123,8 @@ export function monteCarlo(model, opts = {}) {
     burn: Array.from(realistic.result.profit),
     pnl: { best: best.rows, realistic: realistic.rows, worst: worst.rows },
     breakEven: { distribution: beCounts.map((n, m) => ({ month: m + 1, share: n / runs })), neverShare: never / runs, p50: bePct(0.5), paybackMonth: payback },
-    defaultAlive: realistic.breakEven !== null && (realistic.failedAt === null || realistic.breakEven < realistic.failedAt),
+    defaultAlive: defaultAliveShare >= 0.5,
+    defaultAliveShare,
     bottlenecks,
     medianActive,
     cash24: { p10: pctOf(sorted(cashSm), 0.1), p50: pctOf(sorted(cashSm), 0.5), p90: pctOf(sorted(cashSm), 0.9) },
