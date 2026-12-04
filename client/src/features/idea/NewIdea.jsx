@@ -17,9 +17,9 @@ function merge(template, draft) {
     const d = got[base.key]
     const nums = d && [d.low, d.likely, d.high].map(Number)
     const ok = nums && nums.every(Number.isFinite) && nums[0] >= 0 && nums[0] <= nums[1] && nums[1] <= nums[2] && (base.unit !== '%' || nums[2] <= 1)
-    const source = ['benchmark', 'user'].includes(d?.source) ? d.source : 'ai'
+    const source = ['benchmark', 'user', 'sample'].includes(d?.source) ? d.source : 'ai'
     return ok
-      ? { ...base, low: nums[0], likely: nums[1], high: nums[2], source, note: String(d.note || (source === 'benchmark' ? 'From a published benchmark' : 'AI estimate')).slice(0, 160), ...(d.url ? { url: d.url } : {}), ...(d.quote ? { quote: d.quote } : {}) }
+      ? { ...base, low: nums[0], likely: nums[1], high: nums[2], source, note: String(d.note || ({ benchmark: 'From a published benchmark', sample: 'Sample figure — replace it.' }[source] ?? 'AI estimate')).slice(0, 160), ...(d.url ? { url: d.url } : {}), ...(d.quote ? { quote: d.quote } : {}) }
       : { ...base, source: 'sample', note: `Starting figure from the ${template.name.toLowerCase()} sample — replace it.` }
   })
   return { assumptions, ok: assumptions.filter((a) => a.source !== 'sample').length }
@@ -150,6 +150,7 @@ function Understood({ review, answers, setAnswers, onUse, onSkip }) {
   const stated = ai?.stated ?? []
   const sourced = (ai?.assumptions ?? []).filter((a) => a.source === 'benchmark')
   const guesses = (ai?.assumptions ?? []).filter((a) => a.source === 'ai').length
+  const samples = (ai?.assumptions ?? []).filter((a) => a.source === 'sample').length
   const questions = ai?.questions ?? [
     { key: 'price', ask: 'What will you charge for one sale?', unit: '₹' },
     { key: 'capital', ask: 'How much money can you put in at launch?', unit: '₹' },
@@ -176,7 +177,9 @@ function Understood({ review, answers, setAnswers, onUse, onSkip }) {
       {ai && (
         <p className="mt-3 text-[13px] text-ink-2">
           {sourced.length > 0 && <>{sourced.length} from published benchmarks{sourced.some((a) => a.url) && <> ({sourced.filter((a) => a.url).map((a, i) => <a key={a.key} href={a.url} target="_blank" rel="noreferrer" className="underline decoration-rule-2 underline-offset-2 hover:text-ink">{i ? ', ' : ''}{keyLabel(a.key).toLowerCase()}</a>)})</>}; </>}
-          {guesses} AI estimate{guesses === 1 ? '' : 's'}, labelled as guesses. Each one counts for little in the Evidence Score until you test it.
+          {guesses > 0 && <>{guesses} AI estimate{guesses === 1 ? '' : 's'}, labelled as guesses. </>}
+          {samples > 0 && <>{samples} sample figure{samples === 1 ? '' : 's'} from a similar business (the AI was not available). </>}
+          Guesses and samples count for little in the Evidence Score until you test them.
         </p>
       )}
 

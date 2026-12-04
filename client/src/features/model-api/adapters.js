@@ -49,7 +49,7 @@ export function draftToScreen(build) {
     unit: build.unit,
     assumptions: (build.assumptions ?? []).map((a) => ({
       key: a.key, low: a.low, likely: a.likely, high: a.high,
-      source: a.source === 'benchmark' ? 'benchmark' : a.source === 'your_input' ? 'user' : 'ai',
+      source: ({ benchmark: 'benchmark', your_input: 'user', sample: 'sample' })[a.source] ?? 'ai', // a fallback's sample figures stay 'sample', never shown as AI guesses
       note: [a.note, a.flag].filter(Boolean).join(' · '),
       ...(a.url ? { url: a.url, ref: a.ref } : {}),
       ...(a.quote ? { quote: a.quote } : {}),

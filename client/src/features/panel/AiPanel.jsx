@@ -5,6 +5,9 @@ import { useVenture, pct } from '@/lib/venture.jsx'
 import { buyerPanel, modelContext, modelTemplate } from '../model-api/api.js'
 import { AI_PANEL_NOTE_PREFIX, aiPanelNote } from '../model-api/adapters.js'
 
+/** Off until server/src/features/model/audiences/*.json carry sourced figures; the server skips the panel until then anyway. */
+const AUDIENCES_SOURCED = false
+
 const rupee = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`
 
 /**
@@ -33,11 +36,11 @@ export default function AiPanel() {
   return (
     <Card as="section" aria-labelledby="ai-panel-title">
       <CardHead title="AI buyer panel" meta="Built in code from sourced audience profiles, interviewed by an AI. Price questions come before your price is shown.">
-        <Button size="sm" variant="white" onClick={run} disabled={busy}>{busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {panel ? 'Run again' : 'Run the AI panel'}</Button>
+        <Button size="sm" variant="white" onClick={run} disabled={busy || !AUDIENCES_SOURCED}>{busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {panel ? 'Run again' : 'Run the AI panel'}</Button>
       </CardHead>
       <h2 id="ai-panel-title" className="sr-only">AI buyer panel</h2>
       {error && <p role="alert" className="text-[13px] text-down">{error}</p>}
-      {!panel && !error && <p className="text-[13px] text-ink-3">Not run yet. This needs an AI key on the server and sourced audience profiles for your business type.</p>}
+      {!panel && !error && <p className="text-[13px] text-ink-3">{AUDIENCES_SOURCED ? 'Not run yet. This needs an AI key on the server.' : 'Not available yet: the audience profiles behind it still need sourced figures, so it would only invent buyers. Use the sample panel above, labelled synthetic, and a real pre-order test.'}</p>}
 
       {panel?.status === 'skipped' && (
         <div role="status" className="rounded-[14px] bg-wash p-3.5 text-[13.5px]">

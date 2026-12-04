@@ -156,7 +156,7 @@ export function fromTemplate(t, overrides = {}) {
 /** Pick the closest template for an idea, used when no AI key is configured. */
 export function guessTemplate(text = '') {
   const s = text.toLowerCase()
-  if (/\b(kitchen|food|caf[eé]|restaurant|meals?|lunch|dinner|bakery|tiffin|juice|tea|coffee|snacks?|catering)\b/.test(s)) return TEMPLATES[0]
+  if (/\b(kitchen|food|caf[eé]|restaurant|meals?|lunch|dinner|bakery|tiffin|juice|tea|coffee|catering|bowls?|biryani|thali|dosa|swiggy|zomato)\b/.test(s)) return TEMPLATES[0]
   if (/\b(saas|software|app|platform|b2b|crm|dashboard|tool|api|clinics?|schools?)\b/.test(s)) return TEMPLATES[2]
   return TEMPLATES[1]
 }
