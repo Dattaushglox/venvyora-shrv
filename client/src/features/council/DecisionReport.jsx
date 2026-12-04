@@ -15,7 +15,7 @@ export default function DecisionReport({ report, withAgents }) {
   return (
     <Card as="section" aria-labelledby="decision-title" className="grid gap-7">
       <CardHead
-        title="Final decision"
+        title="How the decision was made"
         meta={withAgents ? 'Weighs the simulation, the analysts, the buyer panel and the committee' : 'From the simulation and code checks. Convene the council to add the analysts.'}
       />
       <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">

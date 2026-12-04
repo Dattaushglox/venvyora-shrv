@@ -12,14 +12,14 @@ const dir = mkdtempSync(join(tmpdir(), 'vertex-test-'))
 const userCred = join(dir, 'adc.json')
 writeFileSync(userCred, JSON.stringify({ type: 'authorized_user', client_id: 'cid', client_secret: 'csecret', refresh_token: 'rtoken' }))
 
-const ENV = ['VERTEX_REASONING_EFFORT', 'VERTEX_THINKING_HEADROOM', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'VERTEX_LOCATION', 'VERTEX_CLAUDE_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS', 'K_SERVICE', 'LLM_ROUTE_CHAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']
+const ENV = ['VERTEX_REASONING_EFFORT', 'VERTEX_THINKING_HEADROOM', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'VERTEX_LOCATION', 'VERTEX_CLAUDE_LOCATION', 'VERTEX_CLAUDE_ENABLED', 'GOOGLE_APPLICATION_CREDENTIALS', 'K_SERVICE', 'LLM_ROUTE_CHAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']
 
 /** Stubs fetch for one test; `handlers` answers by URL. Records every call. */
 function setup(t, env, handlers) {
   const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]))
   const realFetch = globalThis.fetch
   ENV.forEach((k) => delete process.env[k])
-  Object.assign(process.env, env)
+  Object.assign(process.env, { VERTEX_CLAUDE_ENABLED: 'true' }, env)
   resetGoogleTokenCache()
   const calls = []
   globalThis.fetch = async (url, init = {}) => {
@@ -197,4 +197,21 @@ test('existing providers are unchanged: Groq still uses its key, not a Google to
   assert.equal(calls.length, 1)
   assert.equal(calls[0].init.headers.Authorization, 'Bearer gk')
   assert.equal(calls[0].url, 'https://api.groq.com/openai/v1/chat/completions')
+})
+
+test('default routes: Vertex Gemini 3.5 Flash leads json, chat and reason, so a Vertex-only server is not left with empty routes', async () => {
+  const { getRoute } = await import('../src/lib/llm.js')
+  const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]))
+  ENV.forEach((k) => delete process.env[k])
+  process.env.VERTEX_PROJECT = 'venvyora-demo'
+  try {
+    for (const task of ['json', 'chat', 'reason', 'vision', 'fast']) {
+      const r = getRoute(task)
+      assert.ok(r.length >= 2, `${task} has a Vertex route`)
+      assert.deepEqual(r[0], { provider: 'vertex', model: 'google/gemini-3.5-flash' })
+    }
+    assert.ok(!getRoute('json').some((x) => x.provider === 'vertex-claude'))
+  } finally {
+    ENV.forEach((k) => (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k])))
+  }
 })

@@ -15,7 +15,7 @@ export function modelContext(venture, results, { strategies, failures } = {}) {
     ...aiContext(venture, results),
     strategies: (strategies?.rows ?? []).map((r) => ({ name: r.label, survival: Math.round(r.survival * 100) / 100 })),
     failure_causes: failures?.causes ?? [],
-    outcome_class: verdictOf(results).id, // the server maps Rethink to Fragile and Risky to Unproven
+    outcome_class: verdictOf(results).id, // Fragile / Unproven / Viable / Resilient
   }
 }
 

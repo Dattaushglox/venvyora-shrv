@@ -6,6 +6,7 @@
  * as long as the return shapes stay the same — see docs/features/next.md for the contract.
  */
 import { HORIZON, monteCarlo, pickValues, rng, runPath, scenarios as engineScenarios } from './engine.js'
+import { ADVICE, CLASSES, outcomeClass } from '../../features/simulate/engine/classify.js'
 
 const P = (x) => `${Math.round(x * 100)}%`
 const lakhs = (n) => (n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : `₹${Math.round(n).toLocaleString('en-IN')}`)
@@ -76,22 +77,37 @@ export function compareStrategies(venture, { market = 'base', runs = 1000, seed 
   return { rows, recommended: pick.id, safest: safest.id, floor, market }
 }
 
-/* ─────────────────────────── verdict (one survival definition: 36 months) ─────────────────────────── */
-export const VERDICTS = ['Rethink', 'Risky', 'Unproven', 'Viable']
+/* ─────────────────────────── verdicts ─────────────────────────── */
+/*
+ * Two verdicts, one per reader (v2 plan):
+ *   outcome class    the founder's verdict card, from the simulation alone: Fragile / Unproven / Viable / Resilient (classify.js)
+ *   investment call  Invest / Test first / Pass for the Council and the investor report, never better than the class allows
+ * Survival here is the figure the screens show: through all 36 months (stricter than the plan's month 24).
+ */
+export const VERDICTS = CLASSES
+export const INVEST = ['Pass', 'Test first', 'Invest']
+export const MAX_INVEST = { Fragile: 'Pass', Unproven: 'Test first', Viable: 'Test first', Resilient: 'Invest' }
+
 export function verdictOf({ mc, evidence }) {
   const s = mc.survival
-  let id
-  if (s >= 0.7) id = evidence < 40 ? 'Unproven' : 'Viable'
-  else if (s >= 0.45) id = 'Risky'
-  else id = 'Rethink'
-  const tone = { Viable: 'up', Unproven: 'warn', Risky: 'warn', Rethink: 'down' }[id]
+  // v2 reports default alive; the v1 engine does not, so there it means "survives and typically breaks even"
+  const defaultAlive = mc.defaultAlive ?? (s > 0.7 && mc.medianBreakEven != null)
+  const id = outcomeClass({ survival: s, evidence, defaultAlive })
+  const tone = { Fragile: 'down', Unproven: 'warn', Viable: 'up', Resilient: 'up' }[id]
   const why = {
-    Viable: `${P(s)} of futures survive three years and ${evidence}% of the outcome rests on evidence.`,
-    Unproven: `${P(s)} of futures survive, but only ${evidence}% of that rests on evidence. Test before you trust it.`,
-    Risky: `${P(s)} of futures survive three years. It can work, but the plan needs changes or proof first.`,
-    Rethink: `Only ${P(s)} of futures survive three years. Change the model before spending money.`,
+    Fragile: `Only ${P(s)} of futures survive three years. ${ADVICE.Fragile}`,
+    Unproven: `${P(s)} of futures survive, but only ${evidence}% of the outcome rests on evidence. ${ADVICE.Unproven}`,
+    Viable: `${P(s)} of futures survive three years on ${evidence}% evidence. ${ADVICE.Viable}`,
+    Resilient: `${P(s)} of futures survive three years, ${evidence}% rests on evidence, and most futures are default alive. ${ADVICE.Resilient}`,
   }[id]
-  return { id, rank: VERDICTS.indexOf(id), tone, why }
+  return { id, rank: VERDICTS.indexOf(id), tone, why, advice: ADVICE[id], ceiling: MAX_INVEST[id] }
+}
+
+/** Caps an investment call (Invest / Test first / Pass) at what the outcome class allows. An unknown call becomes the ceiling. */
+export function capVerdict(call, outcomeClass) {
+  const max = MAX_INVEST[outcomeClass] ?? 'Pass'
+  const i = INVEST.indexOf(call)
+  return i < 0 ? max : INVEST[Math.min(i, INVEST.indexOf(max))]
 }
 
 /* ─────────────────────────── burn and costs ─────────────────────────── */
@@ -257,7 +273,7 @@ export function councilFromFigures(venture, results, { strategies, failures } = 
       },
     },
     judge: {
-      verdict: v.id,
+      verdict: capVerdict('Test first', v.id),
       memo: `${v.why} ${rec ? `The committee would back the “${rec.label}” plan (${P(rec.survival)} survival) once ${riskiest.label.toLowerCase()} has been tested.` : ''}`,
       conditions: [
         `Run the experiment for ${riskiest.label.toLowerCase()} and re-simulate.`,
@@ -268,9 +284,3 @@ export function councilFromFigures(venture, results, { strategies, failures } = 
   }
 }
 
-/** The judge can never be more optimistic than the engine's verdict. */
-export function capVerdict(judgeVerdict, engineVerdict) {
-  const j = VERDICTS.indexOf(judgeVerdict), e = VERDICTS.indexOf(engineVerdict)
-  if (j < 0) return engineVerdict
-  return VERDICTS[Math.min(j, e)]
-}

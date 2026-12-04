@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AUDIT_TONE, LEVEL_TONE, STANCE_TONE, VERDICT_FOR_SCREEN, answered, councilToScreen, draftToScreen } from '../adapters.js'
+import { AUDIT_TONE, LEVEL_TONE, STANCE_TONE, answered, councilToScreen, draftToScreen } from '../adapters.js'
 
 const cached = {
   analysts: {
@@ -9,7 +9,7 @@ const cached = {
     forge: { headline: 'cached forge', points: ['c'] },
     pricing: { headline: 'cached pricing', points: ['d'], prices: [{ mult: 1, label: 'Current', price: 229 }] },
   },
-  judge: { verdict: 'Unproven', memo: 'cached memo', conditions: ['x'] },
+  judge: { verdict: 'Test first', memo: 'cached memo', conditions: ['x'] },
 }
 const vote = { stance: 'Test first', confidence: 'Medium', reasons: ['r'], receipts: [] }
 const data = () => ({
@@ -44,12 +44,11 @@ test('the pricing agent proposes prices; the screen gets multipliers of the base
   assert.deepEqual(p.prices.map((x) => x.price), [199, 249, 329])
   assert.ok(Math.abs(p.prices[1].mult - 249 / 229) < 1e-12)
 })
-test('the committee verdict maps to the screen names, which the screen then caps with the engine', () => {
-  assert.deepEqual(VERDICT_FOR_SCREEN, { Invest: 'Viable', 'Test first': 'Unproven', Pass: 'Rethink' })
+test('the committee verdict stays on the investment scale (Invest / Test first / Pass); the screen caps it with the outcome class', () => {
   const d = data()
-  assert.equal(councilToScreen(d, cached, 229).judge.verdict, 'Viable')
+  assert.equal(councilToScreen(d, cached, 229).judge.verdict, 'Invest')
   d.committee.verdict = 'Pass'
-  assert.equal(councilToScreen(d, cached, 229).judge.verdict, 'Rethink')
+  assert.equal(councilToScreen(d, cached, 229).judge.verdict, 'Pass')
   assert.equal(councilToScreen(d, cached, 229).judge.memo, 'Memo text.')
 })
 test('a skipped agent keeps the screen\'s own figure-based version, so the screen is never half empty', () => {

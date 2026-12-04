@@ -3,8 +3,6 @@
  * No imports, so it runs in Node tests. Lives in a folder without index.js, so the feature registry ignores it.
  */
 
-/** Committee verdicts (Invest / Test first / Pass) in the screen's older verdict names. The screen then caps it with the engine's. */
-export const VERDICT_FOR_SCREEN = { Invest: 'Viable', 'Test first': 'Unproven', Pass: 'Rethink' }
 
 const PRETTY = (id) => String(id).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 const ok = (council, id) => council?.status?.[id] === 'ok' && council[id]
@@ -32,7 +30,7 @@ export function councilToScreen(data, cached, basePrice) {
       : cached.analysts.pricing,
   }
   const m = data?.committee
-  const judge = m ? { verdict: VERDICT_FOR_SCREEN[m.verdict] ?? cached.judge.verdict, memo: m.memo, conditions: m.conditions ?? [], fromAI: true } : cached.judge
+  const judge = m ? { verdict: m.verdict ?? cached.judge.verdict, memo: m.memo, conditions: m.conditions ?? [], fromAI: true } : cached.judge
   return { analysts, judge }
 }
 

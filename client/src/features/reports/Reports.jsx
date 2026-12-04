@@ -9,8 +9,9 @@ import { FanChart } from '@/components/venture/charts.jsx'
 import { SOURCES, EXPERIMENTS } from '@/lib/sim/templates.js'
 import { verdict, riskiest } from '@/lib/sim/explain.js'
 import { aiContext } from '@/lib/sim/context.js'
-import { failureAnalysis } from '@/lib/sim/next.js'
+import { failureAnalysis, verdictOf, capVerdict } from '@/lib/sim/next.js'
 import { decide, modelContext } from '../model-api/api.js'
+import { STANCE_TONE } from '../model-api/adapters.js'
 import './report.css'
 
 /** Written from the figures alone when no AI is configured — same shape as the AI memo. */
@@ -52,6 +53,9 @@ export default function Reports() {
   }, [venture?.id, results, venture?.committee?.decision]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!venture || !results || !memo) return null
   const { mc, scenarios } = results
+  const cls = verdictOf(results)
+  // one investment call: the decision engine's; offline, the saved committee vote or the class's cautious default, both capped
+  const call = decision?.decision ?? capVerdict(venture.committee?.verdict ?? 'Test first', cls.id)
 
   async function writeWithAI() {
     setWriting(true)
@@ -86,6 +90,10 @@ export default function Reports() {
             <span className="flex items-center gap-2 text-[14px] font-semibold"><Mark size={16} /> Venvyora</span>
             <h1 className="mt-6 text-[34px] leading-none tracking-[-.04em]">{venture.name}</h1>
             <p className="mt-2 text-[14px] text-ink-2">{venture.kind}{venture.city && ` · ${venture.city}`} · prepared by {name}</p>
+            <p className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+              <span>Decision</span><Badge tone={STANCE_TONE[call] ?? 'soft'}>{call}</Badge>
+              <span className="ml-2">Outcome class</span><Badge tone={cls.tone}>{cls.id}</Badge>
+            </p>
           </div>
           <div className="text-right text-[12px] text-ink-3">
             <p>{new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
@@ -113,8 +121,8 @@ export default function Reports() {
         {venture.committee && (
           <section className="avoid-break border-b border-rule py-7">
             <div className="flex items-baseline justify-between"><h2 className="report-h">Investment committee</h2><span className="text-[12px] text-ink-3">AI Council, capped by the simulation</span></div>
-            <p className="mt-3 text-[19px] tracking-[-.015em]">{venture.committee.verdict}</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{venture.committee.memo}</p>
+            <p className="mt-3 text-[14px] leading-relaxed text-ink-2">{venture.committee.memo}</p>
+            <p className="mt-2 text-[12px] text-ink-3">The committee's vote: {venture.committee.verdict}. It is one vote in the decision{decision ? ' below' : ''}, never above what the simulation allows.</p>
             {venture.committee.conditions?.length > 0 && <ul className="mt-3 space-y-1 text-[13px]">{venture.committee.conditions.map((c) => <li key={c}>— {c}</li>)}</ul>}
           </section>
         )}

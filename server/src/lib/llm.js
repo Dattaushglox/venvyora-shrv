@@ -15,10 +15,11 @@
  *    for await (const tok of stream({ task: 'chat', messages })) res.write(tok)
  *
  *  Vertex AI (Google Cloud; no API key, a short-lived Google access token from gcpAuth.js):
- *    vertex:google/gemini-3.6-flash            Gemini, through Vertex's OpenAI-compatible endpoint
+ *    vertex:google/gemini-3.5-flash            Gemini, through Vertex's OpenAI-compatible endpoint
  *    vertex-claude:claude-sonnet-5-5           Claude, through Vertex's rawPredict endpoint
- *    Add "|<location>" to pick a region per model, e.g. vertex:google/gemini-3.6-flash|global.
- *    Defaults: VERTEX_LOCATION (Gemini), VERTEX_CLAUDE_LOCATION (Claude, default "global"). Enabled when VERTEX_PROJECT is set.
+ *    Add "|<location>" to pick a region per model, e.g. vertex:google/gemini-3.5-flash|global.
+ *    Defaults: VERTEX_LOCATION (Gemini), VERTEX_CLAUDE_LOCATION (Claude, default "global"). Gemini is enabled when VERTEX_PROJECT is set;
+ *    Claude on Vertex also needs VERTEX_CLAUDE_ENABLED=true.
  *    Auth: VERTEX_API_KEY (a Vertex API key) is used for Gemini when set; otherwise a Google access token (gcloud login,
  *    service-account file, or the Cloud Run service account). Claude on Vertex accepts only the access token.
  *
@@ -38,7 +39,8 @@ const PROVIDERS = {
   anthropic:  { kind: 'anthropic', base: 'https://api.anthropic.com/v1', key: () => process.env.ANTHROPIC_API_KEY },
   // Vertex AI: `key` only says whether it is configured; the Bearer token is fetched per call (see post()).
   vertex:          { kind: 'openai', vertex: 'openapi', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_LOCATION || 'global' },
-  'vertex-claude': { kind: 'anthropic', vertex: 'anthropic', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_CLAUDE_LOCATION || 'global' },
+  // Off unless asked for: Claude on Vertex rejects API keys and needs a gcloud login, so it would otherwise show as "enabled" and fail.
+  'vertex-claude': { kind: 'anthropic', vertex: 'anthropic', key: () => (process.env.VERTEX_CLAUDE_ENABLED === 'true' ? process.env.VERTEX_PROJECT : null), location: () => process.env.VERTEX_CLAUDE_LOCATION || 'global' },
 }
 
 /**
@@ -60,14 +62,17 @@ function vertexModel(p, model) {
   return { id, base: `https://${host}/v1/projects/${encodeURIComponent(process.env.VERTEX_PROJECT)}/locations/${location}` }
 }
 
-// Defaults: free/fast first (Groq, Gemini), paid last. Model IDs change often —
-// verify on each provider's models page the morning of, and override in .env.
+// Defaults. Vertex (Gemini on the team's Google Cloud project, Mumbai first) leads the structured routes because it has the
+// highest limits and lowest latency from India; the AI Studio key and Groq follow as fallbacks, so whichever key exists answers.
+// gemini-3.5-flash on Vertex: 3.6 Flash answered 404 on the team project (Dec 2026). Groq leads `fast`: it replies quickest.
+// Any provider without a key is skipped. Override any route in .env (LLM_ROUTE_<TASK>).
+const VERTEX = 'vertex:google/gemini-3.5-flash,vertex:google/gemini-3.5-flash|global'
 const DEFAULT_ROUTES = {
-  fast:   'groq:llama-3.3-70b-versatile,gemini:gemini-3.6-flash',
-  chat:   'groq:llama-3.3-70b-versatile,gemini:gemini-3.6-flash,openrouter:openrouter/auto',
-  reason: 'gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5,groq:openai/gpt-oss-120b',
-  json:   'gemini:gemini-3.6-flash,groq:llama-3.3-70b-versatile',
-  vision: 'gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5', // must accept image input
+  fast:   `groq:llama-3.3-70b-versatile,${VERTEX},gemini:gemini-3.6-flash`,
+  chat:   `${VERTEX},gemini:gemini-3.6-flash,groq:llama-3.3-70b-versatile,openrouter:openrouter/auto`,
+  reason: `${VERTEX},gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5,groq:openai/gpt-oss-120b`,
+  json:   `${VERTEX},gemini:gemini-3.6-flash,groq:llama-3.3-70b-versatile`,
+  vision: `${VERTEX},gemini:gemini-3.6-flash,anthropic:claude-sonnet-5-5`, // must accept image input
 }
 
 const TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 30000)

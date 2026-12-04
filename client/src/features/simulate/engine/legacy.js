@@ -112,6 +112,8 @@ export function monteCarlo(venture, { runs = 2000, seed = 7, levers, shocks } = 
     dead12: 1 - r.survivalCurve[11],
     medianBreakEven,
     medianDeath: median(r.failed.map((f) => f.failedAt)),
+    defaultAlive: r.defaultAlive, // most runs on course to profit before the cash runs out (Paul Graham's "default alive")
+    defaultAliveShare: r.defaultAliveShare,
     bottleneck: { share: r.bottlenecks.capacity, firstMonth: r.bottlenecks.medianMonth.capacity },
     engine: 'v2',
   }

@@ -8,16 +8,17 @@ import { engineV2On } from '../flag.js'
 import { ventureToModel } from '../legacy.js'
 
 const on = () => { globalThis.localStorage = { getItem: (k) => (k === 'vy.engine' ? 'v2' : null) } }
-const off = () => { delete globalThis.localStorage }
+const off = () => { globalThis.localStorage = { getItem: (k) => (k === 'vy.engine' ? 'v1' : null) } }
+const unset = () => { delete globalThis.localStorage }
 const ventures = () => TEMPLATES.map((t) => fromTemplate(t))
 const finite = (x) => typeof x === 'number' && Number.isFinite(x)
 
-test('the flag is off unless it is set, and reads the runtime switch on every call', () => {
-  off(); assert.equal(engineV2On(), false)
+test('v2 is on unless v1 is asked for, and the runtime switch is read on every call', () => {
+  unset(); assert.equal(engineV2On(), true)
   on(); assert.equal(engineV2On(), true)
-  globalThis.localStorage = { getItem: () => 'v1' }; assert.equal(engineV2On(), false)
-  globalThis.localStorage = { getItem: () => { throw new Error('blocked') } }; assert.equal(engineV2On(), false)
-  off()
+  off(); assert.equal(engineV2On(), false)
+  globalThis.localStorage = { getItem: () => { throw new Error('blocked') } }; assert.equal(engineV2On(), true)
+  unset()
 })
 test('the facade exports everything the original engine did', () => {
   for (const name of Object.keys(v1)) assert.ok(name in facade, `missing export ${name}`)
@@ -143,6 +144,7 @@ test('flag ON: the screens get a shock list that says what the v2 engine does, a
   assert.match(byId.supply.label, /30%/)
   assert.match(byId.funding.label, /6 months/)
 })
-test('flag OFF: the facade still exports the original shock list', () => {
-  assert.deepEqual(facade.SHOCKS, v1.SHOCKS)
+test('no switch set (the default): the facade exports the v2 shock list, read once at load', async () => {
+  const { SHOCK_LIST } = await import('../legacy.js')
+  assert.deepEqual(facade.SHOCKS, SHOCK_LIST)
 })

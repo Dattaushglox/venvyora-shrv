@@ -7,7 +7,7 @@ import { monteCarlo } from '@/lib/sim/engine.js'
 import { verdictOf, compareStrategies, failureAnalysis, councilFromFigures, capVerdict } from '@/lib/sim/next.js'
 import DecisionReport from './DecisionReport.jsx'
 import { modelContext, modelTemplate, decide, predict } from '../model-api/api.js'
-import { councilToScreen, answered } from '../model-api/adapters.js'
+import { councilToScreen, answered, STANCE_TONE } from '../model-api/adapters.js'
 
 const ANALYSTS = [
   { id: 'executioner', name: 'The Executioner', role: 'Finds the assumption that kills you, and the test that would prove it', icon: Crosshair },
@@ -43,9 +43,11 @@ export default function Council() {
     [council, venture?.assumptions, venture?.levers.marketing, venture?.levers.capital]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!venture || !results || !council) return null
 
-  const engine = verdictOf(results)
-  const judged = capVerdict(council.judge.verdict, engine.id)
+  const engine = verdictOf(results) // the outcome class: what the simulation alone supports
+  const judged = capVerdict(council.judge.verdict, engine.id) // the committee's vote, capped by the class
   const capped = judged !== council.judge.verdict
+  // ONE investment call on this screen: the decision engine's when the server answered, otherwise the committee's capped vote
+  const decision = report?.data?.decision ?? judged
   const ex = council.analysts.executioner
   const planned = venture.experiments.some((x) => x.key === ex.assumption && x.status !== 'done')
 
@@ -76,16 +78,16 @@ export default function Council() {
         <div>
           <p className="text-[13px] text-white/60">AI Council · {venture.name}</p>
           <h2 className="mt-3 text-[32px] leading-tight tracking-[-.035em]">AI analysts argue.<br />The simulation keeps score.</h2>
-          <p className="mt-3 max-w-[54ch] text-[14px] text-white/65">Four analysts attack the idea from different sides. The investment committee then writes a verdict — and it can never be more optimistic than what the {results.mc.runs.toLocaleString('en-IN')} simulated futures support.</p>
+          <p className="mt-3 max-w-[54ch] text-[14px] text-white/65">Four analysts attack the idea from different sides and the investment committee votes. One decision comes out, and it can never be more optimistic than what the {results.mc.runs.toLocaleString('en-IN')} simulated futures support.</p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Button variant="invert" onClick={convene} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {live ? 'Convene again' : 'Convene with AI'}</Button>
             <span className="text-[12px] text-white/45">{note || (venture.sample ? 'Cached for the sample — instant, no API call.' : 'Written from the simulation until you convene with AI.')}</span>
           </div>
         </div>
         <div className="self-center rounded-[18px] bg-white/[.06] p-5">
-          <p className="flex items-center gap-2 text-[13px] text-white/60"><Gavel size={15} /> Engine verdict</p>
-          <p className="mt-2 text-[34px] leading-none tracking-[-.04em]">{engine.id}</p>
-          <p className="mt-3 text-[13px] text-white/60">{engine.why}</p>
+          <p className="flex items-center gap-2 text-[13px] text-white/60"><Gavel size={15} /> Decision</p>
+          <p className="mt-2 text-[34px] leading-none tracking-[-.04em]">{decision}</p>
+          <p className="mt-3 text-[13px] text-white/60">The simulation rates this <span className="text-white">{engine.id}</span>, which allows at most <span className="text-white">{engine.ceiling}</span>. {engine.advice}</p>
         </div>
       </div>
 
@@ -138,8 +140,10 @@ export default function Council() {
       <Card className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <p className="flex items-center gap-2 text-[13px] text-ink-3"><Gavel size={15} /> Investment committee</p>
-          <p className="mt-3 text-[36px] leading-none tracking-[-.045em]">{judged}</p>
-          {capped && <p className="mt-2 text-[12px] text-ink-3">The judge said “{council.judge.verdict}”. Capped at the engine’s verdict.</p>}
+          <p className="mt-3 text-[13px] text-ink-3">Its vote</p>
+          <p className="mt-1"><Badge tone={STANCE_TONE[judged] ?? 'soft'}>{judged}</Badge></p>
+          {capped && <p className="mt-2 text-[12px] text-ink-3">The judge said “{council.judge.verdict}”. Capped at what {engine.id} allows.</p>}
+          <p className="mt-2 text-[12px] text-ink-3">One vote in the decision below, not a second verdict.</p>
         </div>
         <div>
           <p className="text-[16px] leading-relaxed">{council.judge.memo}</p>
