@@ -1,0 +1,10 @@
+{
+  "template": "saas",
+  "name": "B2B SaaS: clinic booking software",
+  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Every numeric field is null on purpose: Person 4 must fill each one from a source (with a link) before the customer panel can run. Never fill them from memory.",
+  "profiles": [
+    { "id": "solo_gp_clinic", "name": "Solo GP clinic" },
+    { "id": "dental_clinic_2_3_chairs", "name": "Dental clinic with 2 to 3 chairs" },
+    { "id": "diagnostic_lab", "name": "Diagnostic lab" }
+  ]
+}

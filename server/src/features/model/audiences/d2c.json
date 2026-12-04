@@ -1,0 +1,10 @@
+{
+  "template": "d2c",
+  "name": "D2C product: millet snacks, skincare",
+  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Every numeric field is null on purpose: Person 4 must fill each one from a source (with a link) before the customer panel can run. Never fill them from memory.",
+  "profiles": [
+    { "id": "health_professional_t1", "name": "Health-conscious professional (Tier 1)" },
+    { "id": "gym_goer", "name": "Gym-goer" },
+    { "id": "parent_tier2", "name": "Parent in a Tier-2 city" }
+  ]
+}
