@@ -46,15 +46,22 @@ export default function Council() {
   async function convene() {
     setBusy(true); setNote('')
     try {
-      const res = await api('/ai/structured', { method: 'POST', body: { prompt: 'council', input: { ...aiContext(venture, results), engine_verdict: engine.id, strategies: extras.strategies.rows.map((r) => ({ name: r.label, survival: Math.round(r.survival * 100) / 100 })), failure_causes: extras.failures.causes } } })
-      if (!valid(res.data)) throw new Error('shape')
-      const data = res.data
+      const res = await api('/model/council', { method: 'POST', body: { input: { ...aiContext(venture, results), engine_verdict: engine.id, strategies: extras.strategies.rows.map((r) => ({ name: r.label, survival: Math.round(r.survival * 100) / 100 })), failure_causes: extras.failures.causes } } })
+      const { analysts = {}, judge, status = {}, notes = {} } = res.data || {}
+      // An analyst that couldn't answer keeps the figures-based card, marked as such.
+      const data = {
+        analysts: Object.fromEntries(ANALYSTS.map((a) => [a.id, status[a.id] === 'ok' ? { ...analysts[a.id], live: true } : { ...cached.analysts[a.id], skipped: notes[a.id] }])),
+        judge: judge ? { ...judge, verdict: judge.proposed || judge.verdict, live: true } : { ...cached.judge, skipped: notes.judge },
+      }
+      if (!valid(data)) throw new Error('shape')
       // the AI may not invent price numbers: keep the engine-tested price points
       data.analysts.pricing.prices = cached.analysts.pricing.prices
       data.analysts.executioner.assumption = venture.assumptions.some((a) => a.key === data.analysts.executioner.assumption) ? data.analysts.executioner.assumption : ex.assumption
-      setLive(data); setNote(`Argued by ${res.provider} · ${res.model}. Every figure comes from the simulation.`)
-    } catch {
-      setNote('AI not available — showing the council written from the simulation figures.')
+      const by = [...new Set(Object.values(data.analysts).filter((a) => a.live).map((a) => a.model))].join(', ')
+      setLive(data)
+      setNote(`Analysts: ${by || 'figures only'}${judge ? ` · Judge: ${judge.model}` : ''}. Every figure comes from the simulation.`)
+    } catch (e) {
+      setNote(/too many/i.test(e?.message || '') ? 'Too many council runs this minute. Wait a moment and convene again.' : 'AI not available. Add GEMINI_API_KEY to server/.env. Showing the council written from the simulation figures.')
     }
     setBusy(false)
   }
@@ -91,7 +98,10 @@ export default function Council() {
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white"><Icon size={17} /></span>
                 <span><span className="block text-[14.5px] font-medium">{a.name}</span><span className="text-[12px] text-ink-3">{a.role}</span></span>
               </div>
+              {s.live && <div className="mt-3"><Badge tone="warn">AI guess, please confirm</Badge></div>}
+              {s.skipped && <p className="mt-3 text-[12px] text-ink-3">This analyst couldn't answer, so this card is written from the simulation figures.</p>}
               <p className="mt-4 text-[17px] leading-snug tracking-[-.01em]">{s.headline}</p>
+              {s.answer && <p className="mt-2 text-[13px] text-ink-2">{s.answer}</p>}
               {s.points?.length > 0 && (
                 <ul className="mt-3 space-y-1.5 text-[13px] text-ink-2">
                   {s.points.map((p) => <li key={p} className="flex gap-2.5"><span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" />{p}</li>)}
@@ -135,6 +145,10 @@ export default function Council() {
         </div>
         <div>
           <p className="text-[16px] leading-relaxed">{council.judge.memo}</p>
+          {council.judge.flagged && <p className="mt-2 text-[12px] text-ink-3">The judge ran on the same model family as the analysts. Add GROQ_API_KEY so it checks their work independently.</p>}
+          {council.judge.questionYouCantAnswer && (
+            <p className="mt-4 text-[13.5px]"><span className="text-ink-3">The question you can't answer yet: </span>{council.judge.questionYouCantAnswer}</p>
+          )}
           {council.judge.conditions?.length > 0 && (
             <>
               <p className="mt-4 text-[12px] uppercase tracking-[.08em] text-ink-3">Conditions before investing</p>
