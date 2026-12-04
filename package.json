@@ -4,7 +4,8 @@
   "description": "Midnight Syntax — hackathon starter (React + Express + Supabase + FastAPI + LLM router)",
   "scripts": {
     "setup": "npm i && npm --prefix client i && npm --prefix server i",
-    "dev": "concurrently -k -n WEB,API,ML -c white,cyan,magenta \"npm --prefix client run dev\" \"npm --prefix server run dev\" \"npm run dev:ml\"",
+    "dev": "concurrently -k -n WEB,API -c white,cyan \"npm --prefix client run dev\" \"npm --prefix server run dev\"",
+    "dev:all": "concurrently -k -n WEB,API,ML -c white,cyan,magenta \"npm --prefix client run dev\" \"npm --prefix server run dev\" \"npm run dev:ml\"",
     "dev:noml": "concurrently -k -n WEB,API -c white,cyan \"npm --prefix client run dev\" \"npm --prefix server run dev\"",
     "dev:ml": "cd ml-service && .venv\\Scripts\\python -m uvicorn app.main:app --reload --port 8000",
     "dev:ml:unix": "cd ml-service && .venv/bin/python -m uvicorn app.main:app --reload --port 8000",

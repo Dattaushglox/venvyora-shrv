@@ -13,13 +13,17 @@ echo  [2/3] Config files...
 if not exist server\.env copy server\.env.example server\.env >nul
 if not exist client\.env copy client\.env.example client\.env >nul
 
-echo  [3/3] Python ML service...
-if exist "ml-service\.venv\.installed" goto ml_ok
-where python >nul 2>nul || goto ml_skip
-echo        Creating the Python environment - first run only, takes a few minutes...
-python -m venv ml-service\.venv || goto ml_skip
-"ml-service\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r ml-service\requirements.txt || goto ml_skip
-echo ok> "ml-service\.venv\.installed"
+rem ML service is paused for now: the web app uses the in-browser fallback for statement imports.
+rem To turn it back on, remove the "rem " from the lines below and the "goto ml_skip" line.
+rem echo  [3/3] Python ML service...
+rem if exist "ml-service\.venv\.installed" goto ml_ok
+rem where python >nul 2>nul || goto ml_skip
+rem echo        Creating the Python environment - first run only, takes a few minutes...
+rem python -m venv ml-service\.venv || goto ml_skip
+rem "ml-service\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r ml-service\requirements.txt || goto ml_skip
+rem echo ok> "ml-service\.venv\.installed"
+
+goto ml_skip
 
 :ml_ok
 echo.
@@ -30,7 +34,7 @@ goto end
 
 :ml_skip
 echo.
-echo  ML service skipped: Python 3.10+ not found, or its packages failed to install.
+echo  ML service is turned off for now.
 echo  Everything else runs; statement imports use the in-browser fallback.
 echo  Starting web (http://localhost:5173) and API (5000). Close this window to stop.
 echo.
