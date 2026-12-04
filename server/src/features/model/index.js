@@ -7,6 +7,7 @@
  *   POST /panel         F8   { context, template, profiles? }         20 synthetic buyers, two-step interviews
  *   POST /experiments   F9   { context, targets? }                     three cheap tests for the riskiest assumptions
  *   POST /committee     F10  { context, council?, panel?, council_providers? }   verdict capped by context.outcome_class
+ *   POST /confidence    { context, council?, panel?, committee? }   confidence report in words and facts, no score; pure code, no AI call
  *
  * `context` is the client's aiContext(venture, results) plus outcome_class (Fragile | Unproven | Viable | Resilient).
  * No tools, no loops, no memory: each agent is one prompt in, one validated answer out. See docs/features/model.md.
@@ -23,6 +24,7 @@ import { callAgent, publicError, PROMPT_VERSION } from './run.js'
 import { runCouncil } from './council.js'
 import { runPanel } from './panel.js'
 import { sameFamily } from './committee.js'
+import { confidenceReport } from './confidence.js'
 
 const router = Router()
 router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Wait a minute and try again.' } }))
@@ -106,6 +108,14 @@ router.post('/committee', requireAuth, async (req, res) => {
       data: { ...out, judge: { provider: meta.provider, model: meta.model }, sameFamilyAsCouncil: family, notes: family ? ['Judged by the same model provider as the council. Add a second provider key so the judge is a different family.'] : [] },
       meta,
     })
+  } catch (e) { fail(res, e) }
+})
+
+router.post('/confidence', requireAuth, (req, res) => {
+  try {
+    const ctx = cleanContext(req.body)
+    const block = (v, depth) => (v && typeof v === 'object' ? deepClean(v, depth) : null)
+    res.json({ data: confidenceReport(ctx, { council: block(req.body.council, 4), panel: block(req.body.panel, 3), committee: block(req.body.committee, 4) }) })
   } catch (e) { fail(res, e) }
 })
 
