@@ -3,7 +3,7 @@ import { requireAuth } from '../middleware/auth.js'
 
 // Generic CRUD over Supabase tables the user owns (RLS enforces ownership).
 // Core tables are listed here; a feature adds its own with `tables: [...]` in its index.js.
-const ALLOWED = new Set(['transactions', 'accounts', 'goals'])
+const ALLOWED = new Set(['transactions', 'accounts', 'goals', 'ventures'])
 export const allowTables = (names = []) => names.forEach((n) => ALLOWED.add(n))
 const r = Router()
 
