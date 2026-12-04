@@ -14,10 +14,18 @@
  *    const obj = await completeJSON({ task: 'json', system, messages })   // parsed object
  *    for await (const tok of stream({ task: 'chat', messages })) res.write(tok)
  *
+ *  Vertex AI (Google Cloud; no API key, a short-lived Google access token from gcpAuth.js):
+ *    vertex:google/gemini-3.6-flash            Gemini, through Vertex's OpenAI-compatible endpoint
+ *    vertex-claude:claude-sonnet-5-5           Claude, through Vertex's rawPredict endpoint
+ *    Add "|<location>" to pick a region per model, e.g. vertex:google/gemini-3.6-flash|global.
+ *    Defaults: VERTEX_LOCATION (Gemini), VERTEX_CLAUDE_LOCATION (Claude, default "global"). Enabled when VERTEX_PROJECT is set.
+ *
  *  Images: put a content array in a message —
  *    { role: 'user', content: [{ type: 'text', text: '…' }, { type: 'image', mime: 'image/png', data: '<base64>' }] }
  *  It is converted to each provider's format automatically. Use task 'vision'.
  */
+
+import { googleAccessToken, googleTokenKind } from './gcpAuth.js'
 
 const PROVIDERS = {
   groq:       { kind: 'openai', base: 'https://api.groq.com/openai/v1', key: () => process.env.GROQ_API_KEY },
@@ -26,6 +34,17 @@ const PROVIDERS = {
   openrouter: { kind: 'openai', base: 'https://openrouter.ai/api/v1', key: () => process.env.OPENROUTER_API_KEY },
   ollama:     { kind: 'openai', base: (process.env.OLLAMA_URL || 'http://localhost:11434') + '/v1', key: () => (process.env.OLLAMA_ENABLED === 'true' ? 'ollama' : null) },
   anthropic:  { kind: 'anthropic', base: 'https://api.anthropic.com/v1', key: () => process.env.ANTHROPIC_API_KEY },
+  // Vertex AI: `key` only says whether it is configured; the Bearer token is fetched per call (see post()).
+  vertex:          { kind: 'openai', vertex: 'openapi', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_LOCATION || 'global' },
+  'vertex-claude': { kind: 'anthropic', vertex: 'anthropic', key: () => process.env.VERTEX_PROJECT, location: () => process.env.VERTEX_CLAUDE_LOCATION || 'global' },
+}
+
+/** Vertex URL pieces for a route model like "google/gemini-3.6-flash|asia-south1". */
+function vertexModel(p, model) {
+  const [id, loc] = model.split('|')
+  const location = loc || p.location()
+  const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`
+  return { id, base: `https://${host}/v1/projects/${encodeURIComponent(process.env.VERTEX_PROJECT)}/locations/${location}` }
 }
 
 // Defaults: free/fast first (Groq, Gemini), paid last. Model IDs change often —
@@ -68,14 +87,19 @@ function toAnthropicContent(c) {
   return c.map((p) => (p.type === 'image' ? { type: 'image', source: { type: 'base64', media_type: p.mime, data: p.data } } : p))
 }
 
-function buildRequest({ provider, model }, { messages, system, temperature = 0.4, maxTokens = 1024, json, stream }) {
+function buildRequest({ provider, model }, { messages, system, temperature = 0.4, maxTokens = 1024, json, stream }, token) {
   const p = PROVIDERS[provider]
+  const vx = p.vertex ? vertexModel(p, model) : null
+  // Vertex: Google access token; a user (gcloud) token also names the project that pays for the call.
+  const vertexHeaders = vx ? { Authorization: `Bearer ${token}`, ...(googleTokenKind() === 'user' ? { 'x-goog-user-project': process.env.VERTEX_PROJECT } : {}) } : null
   if (p.kind === 'anthropic') {
     return {
-      url: `${p.base}/messages`,
-      headers: { 'x-api-key': p.key(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      url: vx ? `${vx.base}/publishers/anthropic/models/${vx.id}:${stream ? 'streamRawPredict' : 'rawPredict'}` : `${p.base}/messages`,
+      headers: vx
+        ? { ...vertexHeaders, 'content-type': 'application/json' }
+        : { 'x-api-key': p.key(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: {
-        model,
+        ...(vx ? { anthropic_version: 'vertex-2023-10-16' } : { model }), // Vertex takes the model from the URL
         max_tokens: maxTokens,
         temperature,
         stream,
@@ -87,10 +111,10 @@ function buildRequest({ provider, model }, { messages, system, temperature = 0.4
   const conv = messages.map((m) => ({ ...m, content: toOpenAIContent(m.content) }))
   const msgs = system ? [{ role: 'system', content: system }, ...conv] : conv
   return {
-    url: `${p.base}/chat/completions`,
-    headers: { Authorization: `Bearer ${p.key()}`, 'Content-Type': 'application/json' },
+    url: vx ? `${vx.base}/endpoints/openapi/chat/completions` : `${p.base}/chat/completions`,
+    headers: vx ? { ...vertexHeaders, 'Content-Type': 'application/json' } : { Authorization: `Bearer ${p.key()}`, 'Content-Type': 'application/json' },
     body: {
-      model,
+      model: vx ? vx.id : model,
       messages: msgs,
       temperature,
       max_tokens: maxTokens,
@@ -101,7 +125,8 @@ function buildRequest({ provider, model }, { messages, system, temperature = 0.4
 }
 
 async function post(target, opts) {
-  const req = buildRequest(target, opts)
+  const token = PROVIDERS[target.provider].vertex ? await googleAccessToken() : null
+  const req = buildRequest(target, opts, token)
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
   try {
