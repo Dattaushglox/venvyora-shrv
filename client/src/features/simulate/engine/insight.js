@@ -15,9 +15,10 @@ const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d
 export function unitEconomics(model) {
   const v = likelyValues(model)
   const eco = economics(v, model.template)
-  const contribution = v.aov * (1 - eco.commission) * eco.keep - eco.variable
+  const contribution = v.aov * (1 - eco.commission) * eco.keep - eco.variable - v.aov * eco.feePct
   const perMonth = contribution * eco.orders
-  const cac = model.marketing.costPerVisitor / v.conversion
+  // the same CAC the simulation uses: a direct `cac` assumption wins over cost per visitor / conversion
+  const cac = Number.isFinite(v.cac) ? v.cac : model.marketing.costPerVisitor / Math.max(v.conversion, 1e-6)
   const ltv = v.churn > 0 ? perMonth / v.churn : null
   const ltvToCac = ltv !== null && cac > 0 ? ltv / cac : null
   const paybackMonths = perMonth > 0 ? cac / perMonth : null

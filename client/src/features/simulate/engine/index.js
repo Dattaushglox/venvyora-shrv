@@ -4,7 +4,7 @@
  * and seed always give identical output. The model is validated first, so a model missing a required key is refused.
  */
 import { BusinessModel } from './schema.js'
-import { monteCarlo } from './montecarlo.js'
+import { monteCarlo, SURVIVAL_MONTH } from './montecarlo.js'
 import { attribute } from './attribution.js'
 import { outcomeClass, ADVICE } from './classify.js'
 import { tornado } from './sensitivity.js'
@@ -25,7 +25,9 @@ const strip = ({ failed, medianActive, ...rest }) => rest
  * Pass include: [] for the fast path (slider drags): the main simulation, failure causes and class only.
  */
 export function analyse(input, opts = {}) {
-  const model = BusinessModel.parse(input)
+  // the outcome class is defined on survival through month 24, so a shorter horizon cannot flatter it: extend to 24 at least
+  const parsed = BusinessModel.parse(input)
+  const model = parsed.horizonMonths < SURVIVAL_MONTH ? { ...parsed, horizonMonths: SURVIVAL_MONTH } : parsed
   const { runs = 5000, seed = 7, shocks, scenario, policy, minProfit = 0, include = ['tornado', 'scenarios', 'strategies', 'capital'], tornadoRuns = 1000, capitalRuns = 1000 } = opts
   const want = (x) => include.includes(x)
 
