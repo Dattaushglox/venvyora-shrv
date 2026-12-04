@@ -1,4 +1,6 @@
 fastapi>=0.115
+# fastapi 0.165 needs opentelemetry-api >= 1.44, but 1.46 changed get_logger() and every request 500s; keep it below 1.46
+opentelemetry-api>=1.44,<1.46
 uvicorn[standard]>=0.30
 pydantic>=2.7
 python-multipart>=0.0.9
