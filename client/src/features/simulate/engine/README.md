@@ -33,6 +33,26 @@ Keep the names and return shapes in `docs/features/next.md`; map inside `next.js
 
 **Survival is defined once: not failed through month 24** (`summary.survival`, `summary.survivalCurve[23]`). The screens that used 36-month survival should read `summary.survivalCurve[35]` if they want it.
 
+## The flag: the screens on the v2 engine (local, not pushed)
+
+`client/src/lib/sim/engine.js` is now a **facade**. The original engine moved, unchanged, to `lib/sim/engineV1.js` (`git mv`), and every other file still imports from `./engine.js`, so no screen changed.
+
+| | |
+|---|---|
+| **Off (default)** | the original engine, byte for byte. A test asserts the facade's `analyse`, `decisionMap` and `runPath` deep-equal the original's on all three samples. |
+| **On** | the v2 engine through `features/simulate/engine/legacy.js`, which keeps the original function names and result shapes (`mc`, `scenarios`, `sens`, `evidence`, `runPath`, `decisionMap`). `lib/sim/next.js` (strategies, failure causes, burn, cost breakdown, the council's figures) runs unchanged on top of it. |
+| **Turn on** | `VITE_ENGINE=v2` at build time (or in `client/.env`), or `localStorage.setItem('vy.engine', 'v2')` and reload. `localStorage.removeItem('vy.engine')` turns it off. Settings, System status shows which engine is running. |
+
+How a venture becomes a v2 model (`ventureToModel`): the venture's own assumptions keep their meaning (`price` is the order value, `unitCost` the flat cost per order, `platformFee` the commission, `marketSize` the reachable market, `capacity` the monthly capacity, `startupCost` the setup cost), plus a direct `cac` and a `referral`. Capital is split 70% at launch and 30% as a month-0 funding event, so the "funding late" shock can delay it. Shocks map `competitor` to `priceWar`, `supply` to `supplyCost`, `funding` to `fundingDelay`, and `slump` and `festive` to two new window shocks. To support this the engine gained opt-in features, each tested: a `cac` assumption used directly, `referral`, `paymentLag`, `marketing.refSpend` (CAC x (spend / refSpend)^0.4), a `capacityMonthly` assumption, and the `slump` and `festive` shocks. Nothing else changed in the default behaviour of the engine.
+
+**On the three samples the flag-on numbers sit close to the original's** (survival within about 6 points, similar break-even, near-identical Evidence Score; the kitchen's verdict moves from Risky to Unproven). They are not identical, because the model is different. What stays different, so nobody is surprised:
+
+- survival is reported through 36 months (`mc.survival`, so the screens' "survives three years" stays true) and through 24 months (`mc.survival24`, the new engine's definition)
+- break-even is three months in a row with revenue >= costs, not the first profitable month; `dead` is still the first month cash is below zero
+- a price rise lowers demand but does not also raise churn; a competitor shock cuts price and raises churn instead of raising CAC; the supply shock is +30% rather than +15%
+- adoption follows a Bass curve (with `bass.replenish`, so churned customers rejoin the pool) and at most 30% of the reachable market ever tries it
+- the buyer panel, council prices and experiments are not part of the old venture, so they do not feed the engine in this mode
+
 ## Modules
 
 | File | What it does |
