@@ -85,5 +85,6 @@ export function demandAt(panel, elasticity, priceRatio, price) {
     const [a, b] = [s[i - 1], s[i]]
     return a.multiplier + ((b.multiplier - a.multiplier) * (price - a.price)) / (b.price - a.price)
   }
-  return priceRatio > 0 ? priceRatio ** -elasticity : 1
+  // capped at 3x, the same ceiling the panel's curve has: a deep price cut cannot conjure unlimited buyers
+  return priceRatio > 0 ? Math.min(3, priceRatio ** -elasticity) : 1
 }

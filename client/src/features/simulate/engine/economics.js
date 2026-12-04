@@ -18,6 +18,7 @@ export const likelyValues = (model) => valuesOf(model, {})
 /**
  * Per-order economics for a template, from natural values.
  *   variable    cost of one order or one customer-month (does not scale with price: a bowl costs the same to make)
+ *   feePct      payment fees, as a share of the price actually charged
  *   commission  share of revenue paid to a platform
  *   keep        share of orders that stick (D2C loses return-to-origin orders)
  *   fixed       monthly fixed costs
@@ -26,10 +27,11 @@ export function economics(v, template) {
   const n = (k) => (Number.isFinite(v[k]) ? v[k] : 0)
   let variable
   if (template === 'local_b2c') variable = v.aov * n('foodCostPct') + n('packaging')
-  else if (template === 'd2c') variable = v.aov * (1 - n('grossMargin')) + n('shippingPerOrder') + v.aov * n('paymentFeePct')
+  else if (template === 'd2c') variable = v.aov * (1 - n('grossMargin')) + n('shippingPerOrder')
   else variable = n('hostingCost')
   return {
     variable,
+    feePct: template === 'd2c' ? n('paymentFeePct') : 0, // a share of the price actually charged, so it moves with price cuts and price wars
     commission: n('commission'),
     keep: template === 'd2c' ? 1 - n('rtoPct') : 1,
     fixed: n('rent') + n('staff') + n('fixedCosts'),
