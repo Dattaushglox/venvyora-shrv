@@ -12,7 +12,7 @@ const dir = mkdtempSync(join(tmpdir(), 'vertex-test-'))
 const userCred = join(dir, 'adc.json')
 writeFileSync(userCred, JSON.stringify({ type: 'authorized_user', client_id: 'cid', client_secret: 'csecret', refresh_token: 'rtoken' }))
 
-const ENV = ['VERTEX_API_KEY', 'VERTEX_PROJECT', 'VERTEX_LOCATION', 'VERTEX_CLAUDE_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS', 'K_SERVICE', 'LLM_ROUTE_CHAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']
+const ENV = ['VERTEX_REASONING_EFFORT', 'VERTEX_THINKING_HEADROOM', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'VERTEX_LOCATION', 'VERTEX_CLAUDE_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS', 'K_SERVICE', 'LLM_ROUTE_CHAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']
 
 /** Stubs fetch for one test; `handlers` answers by URL. Records every call. */
 function setup(t, env, handlers) {
@@ -167,6 +167,28 @@ test('VERTEX_API_KEY is not used for Claude, which needs an access token', async
   const call = calls.find((c) => c.url.includes('aiplatform'))
   assert.equal(call.init.headers.Authorization, 'Bearer tok-1')
   assert.equal(call.init.headers['x-goog-api-key'], undefined)
+})
+
+test('Vertex Gemini asks for light thinking and adds headroom so thinking cannot cut the JSON off', async (t) => {
+  const calls = setup(t, { VERTEX_PROJECT: 'p', VERTEX_API_KEY: 'vk', LLM_ROUTE_CHAT: 'vertex:google/gemini-3.5-flash' }, [GEMINI_OK])
+  await complete({ task: 'chat', messages: [{ role: 'user', content: 'hi' }], maxTokens: 800, json: true })
+  assert.equal(calls[0].body.reasoning_effort, 'low')
+  assert.equal(calls[0].body.max_tokens, 800 + 2048)
+  assert.deepEqual(calls[0].body.response_format, { type: 'json_object' })
+})
+
+test('the thinking level and headroom can be tuned from .env', async (t) => {
+  const calls = setup(t, { VERTEX_PROJECT: 'p', VERTEX_API_KEY: 'vk', VERTEX_REASONING_EFFORT: 'medium', VERTEX_THINKING_HEADROOM: '4096', LLM_ROUTE_CHAT: 'vertex:google/gemini-3.5-flash' }, [GEMINI_OK])
+  await complete({ task: 'chat', messages: [{ role: 'user', content: 'hi' }], maxTokens: 500 })
+  assert.equal(calls[0].body.reasoning_effort, 'medium')
+  assert.equal(calls[0].body.max_tokens, 4596)
+})
+
+test('non-Vertex providers get no reasoning_effort and their max_tokens unchanged', async (t) => {
+  const calls = setup(t, { GROQ_API_KEY: 'gk', LLM_ROUTE_CHAT: 'groq:llama-3.3-70b-versatile' }, [['api.groq.com', () => json({ choices: [{ message: { content: 'x' } }] })]])
+  await complete({ task: 'chat', messages: [{ role: 'user', content: 'hi' }], maxTokens: 800 })
+  assert.equal(calls[0].body.reasoning_effort, undefined)
+  assert.equal(calls[0].body.max_tokens, 800)
 })
 
 test('existing providers are unchanged: Groq still uses its key, not a Google token', async (t) => {
