@@ -44,10 +44,10 @@ const fake = (replies, calls = []) => async (opts) => {
 }
 
 const GOOD = {
-  executioner: { riskiest_assumption: 'cac', kill_test: 'Run a 7-day ad test.', kill_test_cost_inr: 6000, kill_test_days: 7, kill_line: 'CAC above 400.', verdict: 'CAC decides this.', finding: 'It drives 40% of the spread.' },
-  customer: { profiles: [{ id: 'late_shift_it_t1', weight: 5, job: 'Quick healthy lunch', alternative: 'Office canteen', trigger: 'Deadline week' }, { id: 'hostel_student', weight: 3, job: 'Cheap dinner', alternative: 'Mess food', trigger: 'Mess closed' }], verdict: 'Office workers buy.', finding: 'Two profiles matter.' },
-  positioning: { real_alternative: 'Ordering from an existing chain', competitors: [{ name: 'EatFit', price: 280, weakness: 'Price' }, { name: 'Local tiffin', price: 120, weakness: 'Slow delivery' }, { name: 'Freshmenu', price: 300, weakness: 'Rotating menu' }], verdict: 'Chains are the rival.', finding: 'EatFit is closest.' },
-  pricing: { attacks: ['EatFit cuts to ₹199', 'Aggregator bundle', 'Tiffin at ₹120'], penetration: 199, value: 249, premium: 329, verdict: 'Price is untested.', finding: 'Nobody has paid ₹229.' },
+  executioner: { riskiest_assumption: 'cac', kill_test: 'Run a 7-day ad test.', kill_test_cost_inr: 6000, kill_test_days: 7, kill_line: 'CAC above 400.', flaws: [{ flaw: 'No tested CAC', kind: 'fixable', fix: 'Run the ad test' }], verdict: 'CAC decides this.', finding: 'It drives 40% of the spread.', vote: { stance: 'Test first', confidence: 'Medium', reasons: ['Unproven guesses.'], receipts: [{ claim: 'Survival', figure: 'results.survival_3y = 0.61' }] } },
+  customer: { profiles: [{ id: 'late_shift_it_t1', weight: 5, job: 'Quick healthy lunch', alternative: 'Office canteen', trigger: 'Deadline week' }, { id: 'hostel_student', weight: 3, job: 'Cheap dinner', alternative: 'Mess food', trigger: 'Mess closed' }], verdict: 'Office workers buy.', finding: 'Two profiles matter.', vote: { stance: 'Test first', confidence: 'Medium', reasons: ['Unproven guesses.'], receipts: [{ claim: 'Survival', figure: 'results.survival_3y = 0.61' }] } },
+  positioning: { real_alternative: 'Ordering from an existing chain', binding_constraint: 'Delivery speed at lunchtime decides who wins, and chains cannot match a local kitchen.', adjacent_surfaces: [{ surface: 'Office catering', why: 'Same kitchen, bulk orders', evidence_needed: 'Three paid trial orders' }], competitors: [{ name: 'EatFit', price: 280, weakness: 'Price' }, { name: 'Local tiffin', price: 120, weakness: 'Slow delivery' }, { name: 'Freshmenu', price: 300, weakness: 'Rotating menu' }], verdict: 'Chains are the rival.', finding: 'EatFit is closest.', vote: { stance: 'Test first', confidence: 'Medium', reasons: ['Unproven guesses.'], receipts: [{ claim: 'Survival', figure: 'results.survival_3y = 0.61' }] } },
+  pricing: { attacks: ['EatFit cuts to ₹199', 'Aggregator bundle', 'Tiffin at ₹120'], penetration: 199, value: 249, premium: 329, verdict: 'Price is untested.', finding: 'Nobody has paid ₹229.', vote: { stance: 'Test first', confidence: 'Medium', reasons: ['Unproven guesses.'], receipts: [{ claim: 'Survival', figure: 'results.survival_3y = 0.61' }] } },
   committee: { verdict: 'Test first', memo: 'Survival is 61% but evidence is 12.', receipts: [{ claim: 'Survival 61%', figure: 'results.survival_3y = 0.61' }], disagreements: [{ council: 'Executioner says CAC', simulation: 'Tornado agrees' }], riskiest_vs_tornado: 'Both name CAC.', flattering_number: { what: 'Survival 61%', why: 'Built on guesses' }, question_you_cant_answer: 'Who is the first paying customer?', conditions: ['Test CAC.'] },
   experiments: { experiments: [{ assumption: 'cac', test: 'Run a landing page ad.', duration_days: 5, cost_inr: 5000, pass_if: 'CAC under 400.' }] },
 }
@@ -76,10 +76,10 @@ test('cleanContext rejects bad requests with status 400', () => {
 })
 test('older verdict names map onto the v2 outcome classes', () => {
   assert.equal(toOutcomeClass('Rethink'), 'Fragile')
-  assert.equal(toOutcomeClass('Risky'), 'Fragile')
+  assert.equal(toOutcomeClass('Risky'), 'Unproven')
   assert.equal(toOutcomeClass('Viable'), 'Viable')
   assert.equal(toOutcomeClass('nope'), null)
-  assert.equal(ctx({ outcome_class: undefined, engine_verdict: 'Risky' }).outcome_class, 'Fragile')
+  assert.equal(ctx({ outcome_class: undefined, engine_verdict: 'Risky' }).outcome_class, 'Unproven')
 })
 test('templates accept both the plan names and the client names', () => {
   assert.deepEqual(['kitchen', 'local_b2c', 'd2c', 'saas', 'b2b_saas', 'x'].map(normTemplate), ['kitchen', 'kitchen', 'd2c', 'saas', 'saas', null])

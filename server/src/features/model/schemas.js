@@ -9,8 +9,16 @@ const T = (max, min = 1) => z.string().transform((s) => str(s, max)).pipe(z.stri
 const N = z.any().transform(num).pipe(z.number())
 const A = (item, max, min = 0) => z.array(item).transform((a) => a.slice(0, max)).pipe(z.array(item).min(min))
 
-// Each analyst card shows a verdict line and its key finding (v2 plan, F2).
-const card = { verdict: T(160), finding: T(260) }
+// Every analyst casts a structured vote, with receipts, that the decision engine weighs (decide.js).
+export const STANCES = ['Pass', 'Test first', 'Invest']
+const vote = z.object({
+  stance: z.enum(STANCES),
+  confidence: z.enum(['Low', 'Medium', 'High']),
+  reasons: A(T(200), 3, 1),
+  receipts: A(z.object({ claim: T(160), figure: T(160) }), 4),
+})
+// Each analyst card shows a verdict line and its key finding (v2 plan, F2), plus the vote.
+const card = { verdict: T(160), finding: T(260), vote }
 
 export const executionerOut = z.object({
   riskiest_assumption: T(60),
@@ -18,6 +26,7 @@ export const executionerOut = z.object({
   kill_test_cost_inr: N,
   kill_test_days: N,
   kill_line: T(180),
+  flaws: A(z.object({ flaw: T(160), kind: z.enum(['fixable', 'fatal']), fix: T(200) }), 3, 1),
   ...card,
 })
 
@@ -28,6 +37,8 @@ export const customerOut = z.object({
 
 export const positioningOut = z.object({
   real_alternative: T(200),
+  binding_constraint: T(260),
+  adjacent_surfaces: A(z.object({ surface: T(120), why: T(200), evidence_needed: T(200) }), 2),
   competitors: A(z.object({ name: T(80), price: N, weakness: T(200) }), 5, 1),
   ...card,
 })

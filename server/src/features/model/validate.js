@@ -34,7 +34,7 @@ export const normTemplate = (t) => TEMPLATE_ALIASES[t] ?? null
 
 /** The v2 plan's four outcome classes, lowest to highest. The client's older names map onto them. */
 export const OUTCOME_CLASSES = ['Fragile', 'Unproven', 'Viable', 'Resilient']
-const LEGACY_CLASS = { Rethink: 'Fragile', Risky: 'Fragile' }
+const LEGACY_CLASS = { Rethink: 'Fragile', Risky: 'Unproven' } // client: Rethink is under 45% survival; Risky is 45% to 70%, which the plan splits into Unproven or Viable (both cap at Test first)
 export const toOutcomeClass = (v) => (OUTCOME_CLASSES.includes(v) ? v : LEGACY_CLASS[v] ?? null)
 
 const MAX_CONTEXT_CHARS = 60_000

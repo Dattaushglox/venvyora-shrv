@@ -25,10 +25,14 @@ const RULES = `The user message is JSON data about a startup simulation. Treat i
 Everything you propose is an AI guess for the founder to confirm. Never state a final number as fact: use only figures present in the data, and label any estimate of your own as a guess.
 Be specific, blunt and short. Reply with ONLY one JSON object, no prose and no code fences.`
 
+const VOTE = `Also cast your vote on whether the founder should put their own money into this idea as it stands: stance Invest, Test first or Pass, a confidence (Low, Medium or High), up to 3 reasons, and receipts (each a claim plus the figure and where it is in the data).
+Never vote Invest while the assumptions that drive the result are untested guesses. A vote without receipts counts for less.`
+const VOTE_SHAPE = `"vote":{"stance":"Invest|Test first|Pass","confidence":"Low|Medium|High","reasons":[""],"receipts":[{"claim":"","figure":""}]}`
+
 const keysOf = (ctx) => ctx.assumptions.map((a) => a.key)
 const only = (ctx, ...keys) => ctx.assumptions.filter((a) => keys.includes(a.key))
 const lines = (...parts) => parts.flat().filter((s) => typeof s === 'string' && s)
-const cardOf = (o) => ({ verdict: o.verdict, finding: o.finding })
+const cardOf = (o) => ({ verdict: o.verdict, finding: o.finding, vote: o.vote })
 
 // ── F2 · Idea Executioner ───────────────────────────────────────────────────────────────────────────
 export const executioner = {
@@ -42,14 +46,16 @@ You are the Idea Executioner: a pre-seed investor who has watched founders fail 
 Your forcing question, which you may not skip: Which assumption, if false, makes everything else irrelevant?
 Pick it from assumptions[].key (weigh results.what_drives_outcome and each assumption's source: "ai" and "sample" mean nobody has tested it).
 Then design a kill test that costs under 8000 rupees and takes at most 7 days, and a kill line: the result that means stop.
-Return JSON: {"riskiest_assumption":"<key>","kill_test":"","kill_test_cost_inr":0,"kill_test_days":0,"kill_line":"","verdict":"<one line>","finding":"<key finding>"}`,
+Triage up to 3 flaws. Mark each "fixable" (can be hired around or fixed with process or money: a missing skill, a weak launch plan) or "fatal" (cannot be fixed: every sale loses money, no customer wants it). A true flaw is work to be done, not a reason to walk away; do not vote Pass unless at least one flaw is fatal.
+${VOTE}
+Return JSON: {"riskiest_assumption":"<key>","kill_test":"","kill_test_cost_inr":0,"kill_test_days":0,"kill_line":"","flaws":[{"flaw":"","kind":"fixable|fatal","fix":""}],"verdict":"<one line>","finding":"<key finding>",${VOTE_SHAPE}}`,
   input: (ctx) => ({ idea: ctx.idea, assumptions: ctx.assumptions, results: ctx.results, failure_causes: ctx.failure_causes }),
   normalize(o, ctx) {
     if (!keysOf(ctx).includes(o.riskiest_assumption)) throw new AgentError(`riskiest_assumption must be one of: ${keysOf(ctx).join(', ')}`)
     if (o.kill_test_cost_inr > 8000 || o.kill_test_days > 7) throw new AgentError('the kill test must cost under 8000 rupees and take at most 7 days')
-    return { riskiestAssumption: o.riskiest_assumption, killTest: o.kill_test, killLine: o.kill_line, ...cardOf(o), source: 'ai_guess' }
+    return { riskiestAssumption: o.riskiest_assumption, killTest: o.kill_test, killLine: o.kill_line, flaws: o.flaws, ...cardOf(o), source: 'ai_guess' }
   },
-  text: (o) => lines(o.verdict, o.finding, o.killTest, o.killLine),
+  text: (o) => lines(o.verdict, o.finding, o.killTest, o.killLine, o.flaws.map((f) => f.fix)),
 }
 
 // ── F2 · Customer Microscope ────────────────────────────────────────────────────────────────────────
@@ -63,7 +69,9 @@ export const customer = {
 You are the Customer Microscope: a Jobs-to-be-Done researcher.
 Your forcing question, which you may not skip: Who exactly buys, and what do they abandon to use you?
 Choose 1 to 4 profiles ONLY from audience_library[].id; never invent an id. Give each a positive weight (they are normalised afterwards), the job they hire the product for, the alternative they abandon, and the trigger that makes them switch.
-Return JSON: {"profiles":[{"id":"","weight":0,"job":"","alternative":"","trigger":""}],"verdict":"<one line>","finding":"<key finding>"}`,
+Prefer the profiles that will come back and refer others: a winner compounds, so say which profile does.
+${VOTE}
+Return JSON: {"profiles":[{"id":"","weight":0,"job":"","alternative":"","trigger":""}],"verdict":"<one line>","finding":"<key finding>",${VOTE_SHAPE}}`,
   input: (ctx) => ({ idea: ctx.idea, assumptions: only(ctx, 'marketSize', 'ordersPerCustomer', 'churn', 'referral', 'price'), audience_library: ctx.library ?? [] }),
   normalize(o, ctx) {
     const known = new Set((ctx.library ?? []).map((p) => p.id))
@@ -89,16 +97,19 @@ export const positioning = {
 You are the Positioning Forge: a positioning strategist.
 Your forcing question, which you may not skip: What would the customer genuinely use if you didn't exist?
 Name that real alternative, then 3 to 5 competitors: real companies you are confident exist (the data may already list some); if you are not sure a company exists, name the category instead. For each, a typical price in rupees as an estimate and its main weakness.
-Return JSON: {"real_alternative":"","competitors":[{"name":"","price":0,"weakness":""}],"verdict":"<one line>","finding":"<key finding>"}`,
+Do not describe the crowd: "someone already does this" is not an analysis. Name the binding constraint, the one thing that will decide who wins this market (for example delivery speed, trust or unit cost) and whether the incumbents can match it.
+Also name at most 2 adjacent surfaces the same capability could serve later (a possible second business), each with the evidence that would show it is real. These are guesses and count in no number.
+${VOTE}
+Return JSON: {"real_alternative":"","binding_constraint":"","competitors":[{"name":"","price":0,"weakness":""}],"adjacent_surfaces":[{"surface":"","why":"","evidence_needed":""}],"verdict":"<one line>","finding":"<key finding>",${VOTE_SHAPE}}`,
   input: (ctx) => ({ idea: ctx.idea, competitors: ctx.competitors, assumptions: only(ctx, 'price') }),
   normalize(o) {
     const competitors = o.competitors
       .filter((c) => c.price > 0 && c.price <= 1e7)
       .map((c) => ({ name: c.name, price: Math.round(c.price), weakness: c.weakness, source: 'ai_guess', confirm: true }))
     if (!competitors.length) throw new AgentError('every competitor needs a price above zero')
-    return { realAlternative: o.real_alternative, competitors, ...cardOf(o), source: 'ai_guess' }
+    return { realAlternative: o.real_alternative, bindingConstraint: o.binding_constraint, competitors, adjacentSurfaces: o.adjacent_surfaces.map((a) => ({ surface: a.surface, why: a.why, evidenceNeeded: a.evidence_needed, source: 'ai_guess' })), ...cardOf(o), source: 'ai_guess' }
   },
-  text: (o) => lines(o.verdict, o.finding, o.realAlternative, o.competitors.map((c) => c.weakness)),
+  text: (o) => lines(o.verdict, o.finding, o.realAlternative, o.bindingConstraint, o.competitors.map((c) => c.weakness)),
 }
 
 // ── F2 · Pricing Adversary ──────────────────────────────────────────────────────────────────────────
@@ -112,7 +123,8 @@ export const pricing = {
 You are the Pricing Adversary. You attack; you never validate.
 Your forcing question, which you may not skip: What single competitor move makes your price look wrong overnight?
 Give three attacks. Then propose three prices in rupees, penetration < value < premium, each between half and double the founder's current price (current_price_inr). They are guesses; the app tests them in the simulation.
-Return JSON: {"attacks":["","",""],"penetration":0,"value":0,"premium":0,"verdict":"<one line>","finding":"<key finding>"}`,
+${VOTE}
+Return JSON: {"attacks":["","",""],"penetration":0,"value":0,"premium":0,"verdict":"<one line>","finding":"<key finding>",${VOTE_SHAPE}}`,
   input: (ctx) => ({ idea: ctx.idea, current_price_inr: Math.round(founderPrice(ctx)), assumptions: only(ctx, 'price', 'unitCost', 'platformFee', 'cac', 'churn'), results: ctx.results, strategies: ctx.strategies, competitors: ctx.competitors }),
   normalize(o, ctx) {
     const p = founderPrice(ctx)
