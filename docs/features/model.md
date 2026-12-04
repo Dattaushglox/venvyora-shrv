@@ -1,6 +1,6 @@
 # Model agents (v2 plan, stream B): `/api/model`
 
-**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` (61, with a fake model)
+**Branch:** `integrator` · **Files:** `server/src/features/model/` · **Tests:** `npm --prefix server test` (88, with a fake model)
 **Status:** server built to `docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`. Not yet run against a real AI key. Screens not yet connected.
 
 An "agent" here is a **role**: a fixed system prompt (in `agents.js`, readable at `GET /api/model/meta`), a slice of data it may see, a Zod schema for its answer and a normaliser that rebuilds the answer in code. No tools, no memory, no loops, no agent calling another. One call in, one checked answer out; a wrong shape gets one retry with the problem spelled out, then the agent is **skipped with a visible note**.
@@ -10,29 +10,57 @@ An "agent" here is a **role**: a fixed system prompt (in `agents.js`, readable a
 | Feature | Agent | Forcing question (v2 plan) | Route | Endpoint |
 |---|---|---|---|---|
 | F1 | **Model Builder** | none: drafts the sheet from the idea | `council` | `POST /build` |
-| F2 | **Idea Executioner** | Which assumption, if false, makes everything else irrelevant? | `council` | `POST /council` |
+| F2 | **Idea Executioner** | Which assumption, if false, makes everything else irrelevant? Also triages flaws (fixable or fatal) | `council` | `POST /council` |
 | F2 | **Customer Microscope** | Who exactly buys, and what do they abandon to use you? | `council` | `POST /council` |
-| F2 | **Positioning Forge** | What would the customer genuinely use if you didn't exist? | `council` | `POST /council` |
+| F2 | **Positioning Forge** | What would the customer genuinely use if you didn't exist? Also names the binding constraint and up to two second acts | `council` | `POST /council` |
 | F2 | **Pricing Adversary** | What single competitor move makes your price look wrong overnight? | `council` | `POST /council` |
 | F8 | **Panel interviewer** | 4 Van Westendorp questions, no price shown; then "would you buy at ₹X?" | `fast` | `POST /panel` |
 | F9 | **Experiment ideas** | three cheap tests for the riskiest assumptions | `fast` | `POST /experiments` |
 | F10 | **Investment Committee** | five checks (below) | `committee` | `POST /committee` |
 | n/a | **Confidence report** | pure code, no AI call | none | `POST /confidence` |
+| n/a | **Final decision engine** | pure code: weighs every agent's vote | none | `POST /decide`, `POST /predict` |
 
 The four council agents run in parallel. `council` and `committee` are routes in the LLM router. Defaults put different families first (council: Claude then Gemini; committee: Gemini then Claude) so the judge is not grading its own work. Override with `LLM_ROUTE_COUNCIL` / `LLM_ROUTE_COMMITTEE` in `server/.env`. If both end up on one provider (for example only one key is set), `/committee` returns `sameFamilyAsCouncil: true` with a note, when the caller passes `council_providers`.
 
 ## Request context
-`context` is the client's `aiContext(venture, results)` plus `outcome_class`: `Fragile | Unproven | Viable | Resilient`. The client's older names are accepted (`Rethink` and `Risky` count as `Fragile`). It is rebuilt field by field before any prompt sees it. `template` is `kitchen | d2c | saas` (also `local_b2c`, `b2b_saas`).
+`context` is the client's `aiContext(venture, results)` plus `outcome_class`: `Fragile | Unproven | Viable | Resilient`. The client's older names are accepted (`Rethink`, under 45% survival, counts as `Fragile`; `Risky`, 45% to 70%, counts as `Unproven`, which has the same Test first ceiling as `Viable`). It is rebuilt field by field before any prompt sees it. `template` is `kitchen | d2c | saas` (also `local_b2c`, `b2b_saas`).
 
 ## What each endpoint returns
 
 - `POST /council` returns `{ data: { council, competitors, cards[], agents[], complete } }`. `council` follows the v2 BusinessModel block: `executioner {riskiestAssumption, killTest, killLine}`, `customer {profiles[{id, weight, job, alternative, trigger}]}`, `positioning {realAlternative}`, `pricing {penetration, value, premium, attacks}`, plus `status` per agent (`ok | skipped`). Each also carries `verdict` and `finding` for its card. `competitors` is `[{name, price, weakness, source:'ai_guess', confirm:true}]`.
 - `POST /panel` returns `{ status:'ok', seats, valid, low, optimal, high, trialShare, buyRate, demandMultipliers[], byProfile[], quotes[5], label }` or `{ status:'skipped', note }`.
 - `POST /experiments` returns `{ targets[], experiments[{assumption, test, durationDays, costInr, passIf}] }`. **Code** ranks the targets (tornado share × how wide the range still is); the AI only writes the tests.
+- `POST /decide` and `POST /predict` return the prediction report described above (`/predict` wraps it as `{ report, notes }`).
 - `POST /committee` returns `{ verdict: Invest|Test first|Pass, model_verdict, max_verdict, capped, memo, receipts[], disagreements[], riskiest_vs_tornado, flattering_number, question_you_cant_answer, conditions[], judge, sameFamilyAsCouncil, notes }`.
 - `POST /build` returns `{ name, oneLiner, unit, assumptions[{key, low, likely, high, source, note, ref?, flag?}], missing[], competitors[], caveats[] }`.
 
 Errors: 400 bad request · 404 unknown route · 429 over 30 a minute · 502 AI unavailable or unusable (plain message, no provider detail).
+
+## Final decision engine and prediction report
+
+`POST /decide` with `{ context, council?, panel?, committee? }` weighs the votes taken by the other agents and returns a **prediction report**. `POST /predict` with `{ context, template }` does it in one call: it runs the council, the panel and the committee best-effort (a failure is listed in `notes`, never fatal), then decides. With no API key it still returns a report, from the simulation and the code checks alone. It is pure code (`decide.js`): the same inputs always give the same report.
+
+**The votes.** Every council analyst now returns a structured `vote`: stance (Invest, Test first or Pass), confidence, up to three reasons and receipts (a claim plus the figure). The simulation, the committee and the buyer panel vote too. Each vote counts *base weight × confidence* (simulation 3, committee 2, Idea Executioner 1.5, the other three analysts 1 each, panel 0.5; Low 0.5, Medium 0.75, High 1). A vote with no receipts counts half. The Idea Executioner voting Pass without naming a **fatal** flaw counts half (labelling, not fixing). The panel can never vote Invest. A weighted mean above +0.35 is Invest, at or below −0.35 is Pass, otherwise Test first; a tie goes to the cautious side.
+
+**Hard rules overrule the tally**, in order: the engine's outcome-class ceiling; a cash veto (cannot be Invest if the realistic case runs out of cash, or typical cash at month 36 is negative; the engine's median failure month is **not** used, because it covers only the futures that fail); structural loss (each sale or each customer loses money: Pass at most); and a low-confidence gate (overall confidence Low: Test first at most). One rule moves the other way: a Pass from the tally on a right-skewed result with at least 40% survival becomes Test first.
+
+**The report** holds the decision and the rule that bound it, the vote table with weights and notes, the abstentions, the dissent, the prediction, the mistake audit, the confidence report, what would prove the prediction wrong (the Executioner's kill test and the committee's open question), the limits and the source.
+
+**The prediction** is stated in plain words from the simulation: survival through month 36 with its 95% margin, cash at month 36 (bad, typical, good), break-even by month 18, the year-one run-out share, the leading cause of failure, the shape of the outcomes and the unit economics. It says outright that these are simulated odds under the founder's assumptions, not a real-world probability, and that nothing has been checked against real startups.
+
+**Seven mistakes, checked.** The lenses are adapted from Rubén Domínguez Ibar, "These Famous VC Mistakes Still Teach the Best Investing Lessons" (Oct 2026). Code checks the ones the maths allows:
+
+| Lesson | Check | By |
+|---|---|---|
+| A crowded market is not a finished one | The Positioning Forge must name the **binding constraint** that decides the winner, not describe the crowd | AI, required field |
+| A flaw is work, not a verdict | The Idea Executioner triages flaws as fixable or fatal; a Pass needs a fatal flaw | AI, required field, weighted by code |
+| Negative margins: a stage or a structure | Contribution per sale, lifetime value to cost to win a customer, payback; structural if a sale or a customer loses money | code |
+| Winners compound faster than instinct expects | Upside against downside around the median; flags a right-skewed result | code |
+| A second business can form inside the first | The Positioning Forge may name up to two adjacent surfaces, listed as unpriced guesses | AI, never counted |
+| Deal mechanics are not the business | If futures mostly fail on cash or capacity while each sale makes money, it is a runway problem, not a demand problem | code |
+| The return is in keeping what you win | Monthly churn: flagged at 10% or more | code |
+
+The weights, thresholds and the skew softener are our calibration choices and the report says so. A sample report (real simulation on a sample startup, no AI agents run) is in `docs/sample-prediction-report.pdf`.
 
 ## Confidence report (instead of a score)
 
