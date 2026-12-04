@@ -1,0 +1,14 @@
+{
+  "template": "saas",
+  "name": "B2B SaaS: clinic booking software",
+  "note": "Values copied from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Benchmark sources). Monthly churn is DERIVED from the annual figures: 1 - (1 - annual)^(1/12). `url` is null until someone copies the link from the PDF.",
+  "ranges": {
+    "churn": { "low": 0.011, "high": 0.015, "strict": false, "unit": "fraction per month", "source": "Lighter Capital 2025 benchmarks, via Orb summary", "reliability": "High (but not India or small-clinic specific)", "url": null, "note": "Annual revenue churn 12.5% gives 1.1% a month; annual customer churn 16.25% gives 1.5% a month. Small-clinic SaaS usually churns more, so values above are flagged, not clamped." }
+  },
+  "facts": [
+    { "label": "Annual growth, median", "value": "28.3% in 2025, down from 47.3%", "source": "Lighter Capital", "reliability": "High" },
+    { "label": "CAC payback", "value": "11 months median for ACV under $5,000; 18 to 24 months acceptable early", "source": "Digital Applied citing Benchmarkit 2026; re:cap benchmarks", "reliability": "Medium to high" },
+    { "label": "Burn multiple bands", "value": "under 1x amazing, 1 to 1.5x great, 1.5 to 2x good, 2 to 3x suspect", "source": "Runway, Sacks framework", "reliability": "High (widely used)" },
+    { "label": "Growth vs retention", "value": "high NRR and short payback: 71% growth; low NRR and long payback: 10%", "source": "Kyle Poyar, 2025 SaaS Benchmarks", "reliability": "High (800 companies)" }
+  ]
+}

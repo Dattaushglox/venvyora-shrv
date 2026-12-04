@@ -1,0 +1,11 @@
+{
+  "template": "kitchen",
+  "name": "Local B2C: cloud kitchen, salon, tuition centre",
+  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Every numeric field is null on purpose: Person 4 must fill each one from a source (with a link) before the customer panel can run. Never fill them from memory.",
+  "profiles": [
+    { "id": "late_shift_it_t1", "name": "Late-shift IT professional (Tier 1)" },
+    { "id": "working_couple_t1", "name": "Working couple (Tier 1)" },
+    { "id": "hostel_student", "name": "Hostel student" },
+    { "id": "family_weekend_t1", "name": "Family ordering on weekends (Tier 1)" }
+  ]
+}
