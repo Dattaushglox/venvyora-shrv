@@ -17,15 +17,18 @@ Full product and build plan: [`docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`]
 ## User flow
 
 1. **Describe the idea** (or open a sample: millet-bowl cloud kitchen, Chennai · natural-skincare D2C, Bengaluru · clinic-scheduling SaaS, Coimbatore).
-2. **AI drafts the assumption sheet.** Price, CAC, churn, market size, unit cost, capacity, fixed costs and more, each as a low / likely / high range tagged with its source.
+2. **AI drafts the assumption sheet, then shows "Here's what I understood".** Price, CAC, churn, market size, unit cost, capacity, fixed costs and more, each as a low / likely / high range tagged with its source. Every number the founder wrote is shown with their own words (checked word for word in code), benchmark values carry a source link, and at most two questions ask for numbers only the founder knows.
 3. **Review and edit** every range. Nothing reaches the engine without passing through this sheet.
 4. **Simulate.** 2,000 futures × 36 months gives survival %, a cash fan chart, break-even and best / realistic / worst cases.
-5. **Change decisions.** Use the price, marketing and capital sliders, toggle 5 market shocks, and read the decision map (the best price × marketing plan).
+5. **Change decisions.** Use the price, marketing and capital sliders, toggle 9 market shocks, and read the decision map (the best price × marketing plan).
 6. **See what kills you.** Tornado sensitivity, shocks one at a time, capacity bottlenecks and an AI pre-mortem.
 7. **Validate.** Run a cheap experiment on the riskiest, least-proven assumption, record the result, watch the range narrow and the Evidence Score rise.
-8. **Investor report.** A one-page memo exported as a PDF.
+8. **AI Council and decision.** Four analysts and an investment committee argue from the figures; one decision (Invest / Test first / Pass) comes out, never better than the engine's outcome class allows.
+9. **Investor report.** A one-page memo with the decision and outcome class, exported as a PDF.
 
 ## How the engine works (`client/src/lib/sim/engine.js`)
+
+Engine **v2** (`client/src/features/simulate/engine/`) is the default: Bass adoption, 14 loophole fixes, default-alive check, outcome classes, nine shocks. `localStorage vy.engine = v1` switches back to the original engine.
 
 | Step | Method |
 |---|---|
@@ -40,16 +43,23 @@ Full product and build plan: [`docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`]
 | Cash | Revenue − unit costs − platform fee − fixed costs − marketing, with payment lag (receivables) and one-time startup cost |
 | Failure | A run fails in the first month its cash goes below zero; survival = runs that never fail in 36 months |
 | Outputs | P10 / P50 / P90 cash and revenue per month, survival curve, break-even, median month of failure, bottleneck share |
-| Shocks | Competitor price cut, supply-cost spike, late funding, demand slump, festive boost (each changes CAC, churn, cost or demand from a given month) |
+| Shocks | Competitor price cut, supply costs +30%, funding 6 months late, main channel lost, demand slump, new rival, spending squeeze, viral moment, festive season |
 | Sensitivity | One-at-a-time **tornado**: each assumption at its bad and good end, others at likely, measuring month-24 cash |
 | Decision map | Grid of 6 price × 5 marketing levels, each a 250-run Monte Carlo on a shared seed; best plan = highest survival |
 | Evidence Score | Σ (tornado share of assumption × evidence weight of its source) × 100, where Tested = 1, Benchmark = 0.6, You = 0.3, AI guess / Sample = 0.1 |
+| Outcome class | Fragile (survival < 40%), Unproven (Evidence < 40), Viable, Resilient (survival > 70%, Evidence ≥ 40, default alive). It caps the decision: Resilient → Invest at most, Viable / Unproven → Test first, Fragile → Pass |
 
 ## AI in the product
 
 - An **LLM router** (`server/src/lib/llm.js`) sends each task to an ordered list of models and falls back to the next one on failure or timeout.
-  Defaults: **Google Gemini** for structured JSON and reasoning (assumption drafting, pre-mortem, report summary);
-  **Llama 3.3 70B on Groq** for fast chat; **OpenRouter** and **Claude** as fallbacks; local **Ollama** as an optional offline fallback.
+  Defaults: **Gemini 3.5 Flash on Vertex AI** (Mumbai, then global) for every structured, chat and reasoning task, then
+  **Gemini 3.6 Flash** (AI Studio key), then **Groq gpt-oss-120b**; Groq **gpt-oss-20b** leads quick health checks.
+  Claude on Vertex is off unless `VERTEX_CLAUDE_ENABLED=true`. Any route can be overridden in `.env` (`LLM_ROUTE_<TASK>`).
+- The agents (Model Builder, four analysts, committee, experiments) live in `server/src/features/model` (`/api/model/*`).
+  A code-only decision engine (`/api/model/decide`) weighs their votes and the simulation, and caps the result by the outcome class.
+- Numbers the founder writes are checked in code (`stated.js`): the AI must quote the founder's words, or the number is dropped.
+  Per-day or per-week figures for capacity, fixed costs and marketing are converted to per month.
+- Benchmark packs (`server/src/features/model/benchmarks/*.json`) carry a source link and check date for every value.
 - Every AI call is grounded in `aiContext(venture, results)`: the assumption sheet plus the simulation output.
 - AI output is structured JSON, tagged **AI guess**, and can only change a range on the sheet. It never writes a result.
 - With no API keys, the app runs in demo mode and falls back to the closest sample.
@@ -60,7 +70,7 @@ Full product and build plan: [`docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`]
 **Backend:** Node.js, Express 5, Helmet, express-rate-limit, Multer.
 **Database and auth:** Supabase (Postgres, Auth, row-level security, realtime).
 **ML service:** Python, FastAPI, NumPy, pandas, scikit-learn.
-**AI:** Gemini, Llama (Groq), OpenRouter, Claude, Ollama, through one router.
+**AI:** Gemini on Vertex AI and AI Studio, gpt-oss on Groq, OpenRouter, Claude, Ollama, through one router.
 **Deploy:** Vercel (web) and Render (API and ML) via `render.yaml`.
 
 ## Security
@@ -81,7 +91,15 @@ Full product and build plan: [`docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf`]
 - **Landing:** a 3D WebGL2 ledger of simulated futures behind the whole page, moved by scroll and by section.
 - New-feature figures come from `client/src/lib/sim/next.js` (contract in [`docs/features/next.md`](docs/features/next.md)); the engine owners replace its internals without changing the screens.
 
-Still from the v2 plan: Bayesian update of ranges from experiments, failure labels from the engine itself, and the Invest / Test first / Pass memo wording.
+Added in the integrator pass (branch `hritik`, Dec 5):
+
+- **Engine v2 on by default**; one verdict per reader: outcome class on founder screens, one Invest / Test first / Pass decision on the Council and the report.
+- **"Here's what I understood" card** on New idea, with stated numbers checked word for word and at most two questions.
+- **Sourced benchmark packs** with links and check dates; the assumption sheet links each benchmark.
+- **AI routing** on Vertex Gemini 3.5 Flash first, with AI Studio and Groq fallbacks.
+- **Supabase**: migrations `000_core.sql` and `001_ventures.sql` applied; ideas save per user with row-level security.
+
+Still open: the Bayesian update in engine v2 is not yet wired to the Validation screen, and failure labels are still added after the run.
 
 | Doc | What's in it |
 |---|---|
@@ -98,7 +116,12 @@ Still from the v2 plan: Bayesian update of ranges from experiments, failure labe
 **Windows, from the `venvyora` folder:**
 
 1. `setup.bat` once. It installs Node and Python packages and creates `client\.env` and `server\.env`.
-2. Fill in the two `.env` files (see `SETUP_AND_DEPLOY.md`). You can skip this: with no keys the app runs in **demo mode**.
+2. Fill in the two `.env` files (see `SETUP_AND_DEPLOY.md` and `server/.env.example`). You can skip this: with no keys the app runs in **demo mode**.
+   - `server/.env`: `VERTEX_PROJECT`, `VERTEX_API_KEY`, `VERTEX_LOCATION=asia-south1`, `GEMINI_API_KEY`, `GROQ_API_KEY`,
+     `SUPABASE_URL` (exactly `https://<ref>.supabase.co`), `SUPABASE_ANON_KEY` (publishable key), `SUPABASE_SERVICE_ROLE_KEY` (secret key).
+   - `client/.env`: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the same URL and publishable key). Never the secret key.
+   - Supabase: run `supabase/migrations/000_core.sql` then `001_ventures.sql` in the SQL Editor, and turn **off**
+     Authentication → Sign In / Providers → Email → **Confirm email** (usernames map to `@users.venvyora.app` addresses that receive no mail).
 3. `npm run dev` starts the web app (5173), the API (5000) and the ML service (8000) together.
 4. Open http://localhost:5173 and sign in with **`demo` / `demo123`**, or create an account.
 
@@ -116,16 +139,16 @@ Check what's connected at **Settings → System status** in the app.
 |---|---|---|---|
 | Landing | `/` | "Test the idea, *before the money.*" 3D futures ledger behind the page, live mini-app, scroll story (Describe → Source → Stress → Validate), feature bento | ✅ |
 | Login | `/login` | Username + password; the left panel streams simulated futures | ✅ demo accounts |
-| Overview | `/app` | Verdict (Viable / Unproven / Risky / Rethink), survival %, cash fan chart with P10/P50/P90, three futures, Evidence Score, monthly burn, where the money goes, what runs out first | ✅ |
+| Overview | `/app` | Outcome class (Fragile / Unproven / Viable / Resilient), survival %, cash fan chart with P10/P50/P90, three futures, Evidence Score, monthly burn, where the money goes, what runs out first | ✅ |
 | Customer panel | `/app/panel` | Sample persona panel answers four Van Westendorp price questions before seeing your price → acceptable range, optimal price, try share → apply to the price assumption | ✅ |
-| New idea | `/app/new` | Describe the idea → AI drafts every assumption as a range (falls back to the closest sample) · or open a sample startup | ✅ (sample fallback) |
+| New idea | `/app/new` | Describe the idea → AI drafts every assumption as a range → "Here's what I understood" card (your numbers in your words, benchmark links, up to two questions) · or open a sample startup | ✅ (sample fallback, questions still asked) |
 | Assumptions | `/app/assumptions` | Editable low / likely / high, source (You · AI guess · Benchmark · Tested · Sample), how much each drives the outcome | ✅ |
-| Simulator | `/app/simulate` | Price, marketing and capital sliders; stress lab (5 shocks); cash range, survival curve, three futures; decision map; recommendations | ✅ |
+| Simulator | `/app/simulate` | Price, marketing and capital sliders; stress lab (9 shocks); cash range, survival curve, three futures; decision map; recommendations | ✅ |
 | Strategies | `/app/strategies` | Six strategies on the same futures (common random numbers), Downturn / Base / Boom, recommended plan = safest that still grows, survival-vs-growth chart | ✅ |
 | What kills you | `/app/risks` | Tornado (sensitivity), shocks one at a time, capacity bottlenecks, what runs out first, why futures die, AI pre-mortem | ✅ (pre-mortem from figures) |
 | Validation | `/app/validate` | Riskiest × least-proven assumptions → cheap experiments → record result → range narrows, survival and Evidence Score update | ✅ |
-| AI Council | `/app/council` | Executioner, Customer Microscope, Positioning Forge, Pricing Adversary + investment-committee judge, capped by the engine's verdict; cached for samples; memo goes into the investor report | ✅ (live AI needs a key) |
-| Investor report | `/app/reports` | One-page A4 memo + **Download PDF**; optional AI-written summary | ✅ |
+| AI Council | `/app/council` | Executioner, Customer Microscope, Positioning Forge, Pricing Adversary + investment-committee vote → ONE decision (Invest / Test first / Pass) from the decision engine, capped by the outcome class; memo goes into the investor report | ✅ (live AI needs a key) |
+| Investor report | `/app/reports` | One-page A4 memo headed by the decision and outcome class + **Download PDF**; optional AI-written summary | ✅ |
 | System status | `/app/settings` | Live check of frontend, API, DB, LLMs, ML | — |
 | Design system | `/app/design` | Live token and component reference | ✅ |
 
@@ -212,6 +235,9 @@ Current client features: `overview` · `idea` · `assumptions` · `simulate` · 
 - No invented numbers in the UI or the pitch. Data is either real or labelled sample.
 
 ## Known gaps
+
+- The AI buyer panel is switched off until its audience profiles have sourced figures; the sample panel works.
+- Benchmark packs cover the three sample business types; other ideas get AI estimates, labelled as guesses.
 
 - Dashboard timeline, cash flow and accounts panel still show sample data.
 - "Forgot password" only shows a message.
